@@ -10,6 +10,8 @@ Phase 0 (in progress)
 | 2026-11-30 | P0-T02 | done | `scripts/setup_cloud.sh` makes a Python 3.12 venv with uv and installs core+dev. Fresh run after `uv cache clean`: 2.2 s |
 | 2026-11-30 | P0-T03 | done | bittensor 11.3.7 introspected; API notes filled; btauth/1 round-trip verified offline; testnet tempo and commit-reveal answered (see API notes) |
 | 2026-11-30 | P0-T04 | done | `scripts/deploy/COMMANDS.md`. All commands verified via `--help` on btcli 11.3.7; `create-cost` and `burn-cost` also run live. Found: subnet cost is `create-cost`, not `burn-cost`; no testnet faucet in btcli; activation is `hparams start`. MCP not used (D8) |
+| 2026-11-30 | P0-T06 | done | Decision: reimplement Hamming-MMD in numpy (see Decisions). Package inspected without running it; llm-api-audit not readable from this session (GitHub blocked) |
+| 2026-11-30 | P0-T07 | done | 'Waiting on Ronnie' rewritten with exact commands: VPS first, then wallet, test TAO, cost check |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
@@ -24,6 +26,7 @@ Phase 0 (in progress)
 | 2026-11-30 | D5. Burst threshold, benchmark prompt list source and variant mix: provisional values in docs/02, checked in the Phase 1 sim | They were undefined | Ronnie |
 | 2026-11-30 | D6. Citations: shadow-API figures cited to arXiv 2603.01919 directly (not dev.to); Dragos cited to its blog URL; malicious-router study = arXiv 2604.08407. All added to docs/02 §10 | Primary sources only | Ronnie |
 | 2026-11-30 | D7. Small fixes: honest > naive_repeat and honest > timing_only (no order between the two); Python 3.12 via uv; pytest-cov in dev deps; the leak test checks only fields that are constant by design | Consistency between docs; tooling needs; completion length and content are real model signals, not leaks | Ronnie |
+| 2026-11-30 | P0-T06. Reimplement the Hamming-kernel MMD test in numpy (`litmus/miner/engines/met_mmd.py`, about 100 lines), following Gao et al. (arXiv 2410.20247). Don't depend on the `model-equality-testing` package. Validate our statistic against the paper's definition with unit tests | `model-equality-testing` 0.0.2 (MIT) pulls in torch, the full CUDA stack (several GB) and matplotlib, but the part we need is about 60 lines of numpy: K(x,y) = number of equal token positions, zeroed across different prompts, diagonal-normalised, unbiased MMD estimate, plus a permutation p-value. Keeps miner installs small and CPU-only. `sunblaze-ucb/llm-api-audit` couldn't be read (GitHub is blocked for this session, except this repo); its paper (arXiv 2504.04715) is cited for context only | Builder (P0-T06; Ronnie may override) |
 | 2026-11-30 | D8. Bittensor MCP server skipped for now; check APIs against the installed package, `btcli --help`, the migration guide and llms-full.txt. `.mcp.json` stays in place | bittensor-mcp.flamewire.io serves a Cloudflare Origin Certificate, which public clients can't verify (UNABLE_TO_VERIFY_LEAF_SIGNATURE) | Ronnie |
 
 ## API notes (verified Bittensor and tool calls)
@@ -44,10 +47,28 @@ Phase 0 (in progress)
 | Testnet facts | Endpoint `bt.Subtensor('test')` reachable from the cloud session. Block time **12.0 s** (no fast blocks). `subnet_registration_cost` = **τ1.0** on 2026-11-30 (dynamic). Tempo: newest 25 subnets all **360 blocks = 72 min** (netuid 1 runs 99). Owner may set tempo 360–50,400, at most once per 360 blocks. A 45-min audit deadline fits in one default tempo. With commit-reveal period 1, weights apply about one tempo later | live testnet reads (`block_time`, `subnet_registration_cost`, `subnet_hyperparameters`) | 2026-11-30 |
 
 ## Waiting on Ronnie
-- [ ] Join the Bittensor Discord; request test TAO for an owner wallet (enough for `btcli subnet burn-cost --network test`, plus about 10 test TAO for registering 6 hotkeys). Do this early; it can take days.
-- [ ] Choose a CPU VPS (around 8 vCPU / 16 GB, Ubuntu 24.04) by Dec 15.
-- [ ] Optional: allow `arxiv.org` and `www.dragos.com` in the cloud environment's network settings, so citations can be checked against the primary text. Otherwise, check arXiv 2604.08407's router figures (9 / 17 / 1) yourself before the pitch.
-- [ ] (Optional, Phase 4) OpenRouter API key with a small budget for real-endpoint audits.
+Order matters: test TAO can take days, and it needs a wallet address, which needs a machine with btcli. Wallets live on the VPS only (docs/03), so **rent the VPS early**.
+
+- [ ] **1. Rent a CPU VPS now (not Dec 15).** Ubuntu 24.04, x86-64, **8 dedicated vCPU** (not shared/burstable), 16 GB RAM, 40 GB disk, public IPv4. Dedicated cores matter: the decoy budget is sized from measured CPU throughput (results/2026-11-30_bench_cpu_*.json, measured on 4 vCPU).
+- [ ] **2. On the VPS, install and create the owner wallet** (testnet only; never reuse a mainnet key):
+  ```bash
+  sudo apt-get update && sudo apt-get install -y git curl
+  curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env
+  git clone https://github.com/ronniethedevv/litmus.git && cd litmus
+  bash scripts/setup_cloud.sh && source .venv/bin/activate
+  uv pip install -e '.[chain]'
+  btcli wallet create -w litmus-owner -H default
+  btcli wallet show -w litmus-owner -n test
+  ```
+  Write the mnemonic down offline. Copy the coldkey address (starts with 5…) from `wallet show`.
+- [ ] **3. Request test TAO on the Bittensor Discord** (testnet faucet / help channel; btcli v11 has no faucet command). Ask for **10 test TAO** to the coldkey address. Why 10: subnet creation was τ1.0 on 2026-11-30 (`btcli subnets create-cost -n test`) and doubles after each new subnet before decaying; hotkey registration was τ0.0005 on netuid 1; the validator also needs stake for a permit.
+- [ ] **4. Check costs** when the TAO arrives, and paste me the output:
+  ```bash
+  btcli subnets create-cost -n test
+  btcli wallet balance -w litmus-owner -n test
+  ```
+- [ ] **5. Optional:** allow `arxiv.org` and `www.dragos.com` in the cloud environment's network settings, so citations can be checked against the primary text. Otherwise check arXiv 2604.08407's router figures (9 / 17 / 1) yourself before the pitch.
+- [ ] **6. Optional, Phase 4:** OpenRouter API key with a small budget for real-endpoint audits.
 
 ## Open questions
 - Burn fallback: v11 has no per-validator burn weights, only the owner-set subnet emission split (burn + recycle ≤ 33%). Keep the §5.2 all-zero fallback as uniform weights over responsive miners? (Recommended: yes.)
