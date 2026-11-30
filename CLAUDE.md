@@ -39,7 +39,7 @@ This is a **Track 1 ("Build a Subnet") entry** for the 2026 Bittensor Global Hac
 - Full docs dump: `https://bittensor.com/llms-full.txt`. It's very large, so search it rather than reading it all.
 - v10 → v11 migration guide: `https://www.bittensor.com/docs/migration`
 - Local chain for development: `https://bittensor.com/docs/guides/local-development` (`localnet.sh` comes with a proof-of-work faucet)
-- Testnet subnet creation: `btcli subnet burn-cost --network test`. v11's btcli may use `btcli tx ...` subcommands, so check `btcli --help`.
+- Testnet subnet creation cost: `btcli subnets create-cost -n test` (`subnets burn-cost <netuid>` is the hotkey registration cost). See `scripts/deploy/COMMANDS.md`.
 - Audit methods: Gao et al., "Model Equality Testing", ICLR 2025 (arXiv 2410.20247; there may be a `model-equality-testing` package on PyPI); Cai et al., `sunblaze-ucb/llm-api-audit` (arXiv 2504.04715); the rank-based uniformity test (arXiv 2506.06975)
 
 ## Definition of done for the whole project

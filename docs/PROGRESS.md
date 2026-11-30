@@ -9,6 +9,7 @@ Phase 0 (in progress)
 | 2026-11-30 | P0-T01 | done | pyproject (core/dev/chain/llm extras, hatchling), ruff, pytest, mypy (strict on config/scoring/protocol), `litmus/config.py` with every §9 parameter plus validation, `.env.example`, `.gitignore`. 10 tests pass, ruff and mypy clean |
 | 2026-11-30 | P0-T02 | done | `scripts/setup_cloud.sh` makes a Python 3.12 venv with uv and installs core+dev. Fresh run after `uv cache clean`: 2.2 s |
 | 2026-11-30 | P0-T03 | done | bittensor 11.3.7 introspected; API notes filled; btauth/1 round-trip verified offline; testnet tempo and commit-reveal answered (see API notes) |
+| 2026-11-30 | P0-T04 | done | `scripts/deploy/COMMANDS.md`. All commands verified via `--help` on btcli 11.3.7; `create-cost` and `burn-cost` also run live. Found: subnet cost is `create-cost`, not `burn-cost`; no testnet faucet in btcli; activation is `hparams start`. MCP not used (D8) |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
@@ -28,6 +29,7 @@ Phase 0 (in progress)
 ## API notes (verified Bittensor and tool calls)
 | Call / command | Signature or usage | Checked against | Date |
 |---|---|---|---|
+| btcli | `subnets create-cost` = subnet cost; `subnets burn-cost <netuid>` = hotkey registration cost; `hparams start --netuid` = start call; `tx serve-axon --netuid --ip --port`; no faucet command (faucet is localnet-only). Full list in scripts/deploy/COMMANDS.md | btcli 11.3.7 --help + live testnet + llms-full.txt | 2026-11-30 |
 | Package version | `bittensor==11.3.7` (pulls `bittensor-core 0.1.14`), Python 3.12; `btcli --version` = 11.3.7. Installed in `.venv-chain` via the `[chain]` extra | installed pkg (inspect) | 2026-11-30 |
 | v10 names | `bt.Axon`, `bt.Dendrite`, `bt.Synapse`, `bt.StreamingSynapse`, `bt.SubnetsAPI` do not exist. `bt.subtensor` / `bt.wallet` exist only as **modules**; the classes are `bt.Subtensor`, `bt.Wallet` | installed pkg (inspect) | 2026-11-30 |
 | `bt.http_auth.sign` | `sign(wallet, *, method, path, body=b'', receiver_ss58=None, nonce_ns=None) -> dict[str,str]`. Returns headers `X-Bittensor-{Hotkey,Nonce,Receiver,Signature,Version}`; adds `X-Bittensor-Crypto` only for non-sr25519. `path` must include the query string; every retry needs a fresh nonce. `wallet` = anything with `.hotkey` (a `Wallet`, or an object holding a `bittensor.sp_core.Keypair`) | installed pkg (inspect) + offline round-trip with //Alice and //Bob dev keys | 2026-11-30 |
