@@ -116,7 +116,7 @@ async def test_reference_auditor_end_to_end_synthetic(tmp_path: object) -> None:
 
     def sample(prompt: str, shift: float) -> list[int]:
         probs = np.ones(6)
-        probs[hash(prompt) % 6] += 4.0 + shift
+        probs[(sum(prompt.encode()) + (3 if shift else 0)) % 6] += 4.0  # substitute: other mode
         return rng.choice(6, size=12, p=probs / probs.sum()).tolist()
 
     cache = RefCache.build(pool, lambda p: sample(p, 0.0), 4, temperature=0.7, max_tokens=12)
