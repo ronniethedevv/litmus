@@ -1,7 +1,7 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 0 (not started)
+Phase 0 (in progress)
 
 ## Status log
 | Date | Task | Result | Notes |
@@ -13,6 +13,14 @@ Phase 0 (not started)
 | 2026-11-30 | Track 1 (Build a Subnet), black-box LLM API auditor with decoy ground truth | Biggest prize pool; ground truth fits a 30%-weighted mechanism; existing verified-inference subnets (SN53, SN96, SN2, SN28) verify their own miners, not third-party APIs | Ronnie |
 | 2026-11-30 | Bittensor v11, own HTTP + btauth/1 | v11 removed Axon/Dendrite/Synapse; the subnet template is archived | Ronnie |
 | 2026-11-30 | Pay linear in skill (no rank/top-k) | Rank payouts push forecasters to exaggerate (arXiv 2101.01816) | Ronnie |
+| 2026-11-30 | D1. Secret per-epoch substitutes. Each epoch the validator generates substitutes nobody can rebuild from public files: custom quant mixes (llama-quantize tensor-type overrides) and small seeded weight perturbations or random LoRA adapters of the claimed model, plus an optional other-family model. Only the claimed model is a public reference. Honest decoys vary serving settings (threads, batch, context) so outputs aren't byte-identical to a miner's local copy | With a small public substitute set, miners could run every substitute locally and identify it from one greedy answer. That trivialises decoys, doesn't carry over to real endpoints, and separates decoys from real endpoints | Ronnie |
+| 2026-11-30 | D2. Skill baseline = each miner's own share of cheaters among its scored tasks | An epoch-wide π lets a lazy constant reporter score positive when its own task mix differs from π | Ronnie |
+| 2026-11-30 | D3. EMA the raw (unclipped) skill; weight ∝ max(0, EMA). Sim test: a uniformly random miner ends at ≈ 0 after 50 epochs | Clipping each epoch before the EMA biases noisy miners upward, because lucky epochs count and unlucky ones don't | Ronnie |
+| 2026-11-30 | D4. Claimed model = Qwen2.5-0.5B-Instruct Q8_0. Miners precompute and cache reference samples. K, B, max_tokens, miner count and deadline are re-proposed after P0-T05 so one epoch's decoy compute uses ≤ 50% of the audit deadline on a 4–8 vCPU VPS | The old budget (~384k decoy tokens per epoch on a 1.5B model) can't fit a 45-min deadline on CPU | Ronnie |
+| 2026-11-30 | D5. Burst threshold, benchmark prompt list source and variant mix: provisional values in docs/02, checked in the Phase 1 sim | They were undefined | Ronnie |
+| 2026-11-30 | D6. Citations: shadow-API figures cited to arXiv 2603.01919 directly (not dev.to); Dragos cited to its blog URL; malicious-router study = arXiv 2604.08407. All added to docs/02 §10 | Primary sources only | Ronnie |
+| 2026-11-30 | D7. Small fixes: honest > naive_repeat and honest > timing_only (no order between the two); Python 3.12 via uv; pytest-cov in dev deps; the leak test checks only fields that are constant by design | Consistency between docs; tooling needs; completion length and content are real model signals, not leaks | Ronnie |
+| 2026-11-30 | D8. Bittensor MCP server skipped for now; check APIs against the installed package, `btcli --help`, the migration guide and llms-full.txt. `.mcp.json` stays in place | bittensor-mcp.flamewire.io serves a Cloudflare Origin Certificate, which public clients can't verify (UNABLE_TO_VERIFY_LEAF_SIGNATURE) | Ronnie |
 
 ## API notes (verified Bittensor and tool calls)
 | Call / command | Signature or usage | Checked against | Date |
@@ -21,9 +29,11 @@ Phase 0 (not started)
 ## Waiting on Ronnie
 - [ ] Join the Bittensor Discord; request test TAO for an owner wallet (enough for `btcli subnet burn-cost --network test`, plus about 10 test TAO for registering 6 hotkeys). Do this early; it can take days.
 - [ ] Choose a CPU VPS (around 8 vCPU / 16 GB, Ubuntu 24.04) by Dec 15.
+- [ ] Optional: allow `arxiv.org` and `www.dragos.com` in the cloud environment's network settings, so citations can be checked against the primary text. Otherwise, check arXiv 2604.08407's router figures (9 / 17 / 1) yourself before the pitch.
 - [ ] (Optional, Phase 4) OpenRouter API key with a small budget for real-endpoint audits.
 
 ## Open questions
+- `other_family` substitute (D1) is built from a public file, so a miner could fingerprint it directly. Keep it optional, serve it with a secret perturbation too, or drop it? Decide after the Phase 1 sim.
 - Does v11 support weight commit-reveal and burning on our subnet's hyperparameters?
 - What is the testnet tempo, and does the 45-min audit deadline fit inside it?
 

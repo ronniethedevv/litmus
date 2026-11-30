@@ -10,18 +10,20 @@ litmus/
   protocol/            # pydantic models: AuditTask, AuditVerdict, EpochSchedule, Commitment
   decoys/
     server.py          # FastAPI, OpenAI-compatible /v1/chat/completions + /v1/completions
-    variants.py        # honest, quantized, swapped, mixed, evader, latency_masked
+    variants.py        # honest, quantized, perturbed, other_family, mixed, evader, latency_masked
+    substitutes.py     # per-epoch secret substitutes (custom quant mix, perturbation/LoRA) from the epoch seed
     evader.py          # audit-likeness detector (spec §2.3)
     models.py          # GGUF loading via llama-cpp-python; model registry
   gateway/
     router.py          # opaque token → decoy or real upstream; per-token budget (429)
-    normalize.py       # strip and normalise headers/ids/usage so nothing leaks
+    normalize.py       # strip and normalise headers/ids; recompute usage with the claimed tokenizer
   miner/
     server.py          # FastAPI: POST /audit (btauth/1-verified), returns verdicts
     engines/
       met_mmd.py       # reference auditor (Hamming-kernel MMD two-sample test)
       calibrate.py     # statistic → p_substituted
       prompts.py       # diverse prompt pool + pacing
+      ref_cache.py     # precomputed, cached reference samples from the local claimed model
     adversarial/       # lazy, random, copier, naive_repeat, timing_only
   validator/
     loop.py            # per-epoch: schedule → commit → dispatch → collect → score → reveal → set_weights
@@ -57,11 +59,10 @@ docs/
 8. `web/leaderboard.py` regenerates the page.
 
 ## Models (CPU)
-- Claimed model: **Qwen2.5-1.5B-Instruct, Q8_0 GGUF** (official Qwen GGUF repo on Hugging Face; confirm the exact filenames in Phase 0)
-- Quantized substitute: the same model at Q2_K or Q3_K_M
-- Swapped substitute: **Qwen2.5-0.5B-Instruct, Q8_0**
-- Optional second family later (e.g. SmolLM2 or Llama-3.2-1B) to test generalisation
-- Miners keep their own local copy of the claimed reference model
+- Claimed model: **Qwen2.5-0.5B-Instruct, Q8_0 GGUF** (official Qwen GGUF repo on Hugging Face; confirm the exact filename in Phase 0). The only public reference.
+- Substitutes are **secret and regenerated every epoch** (docs/02 §2.1, D1): a custom quant mix of the claimed model (llama-quantize tensor-type overrides), a seeded weight perturbation or random LoRA adapter, and optionally a similar-size model from another family. `decoys/substitutes.py` builds them from the epoch seed.
+- Honest decoys and substitutes run with per-epoch seeded serving settings (threads, batch, context).
+- Miners keep their own local copy of the claimed model and precompute and cache reference samples.
 
 ## Hosting
 - **Development:** Claude Code cloud session. Unit tests and short simulations only, on small models.
