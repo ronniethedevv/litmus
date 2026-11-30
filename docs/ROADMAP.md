@@ -72,7 +72,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | P4-T01 | Leaderboard page: miner skill over time, attack demos, decoy commit/reveal log; real-endpoint trust table if available | Static HTML builds from the store | todo |
 | P4-T02 | Optional real endpoints: 2–3 OpenRouter open-weight model providers for the claimed model family (needs Ronnie's key and a small budget); unscored | Trust scores shown with statistical wording | todo |
 | P4-T03 | Audit API stub: `GET /trust/{endpoint_id}` | Documented in README | todo |
-| P4-T04 | Mechanism write-up: `docs/MECHANISM.md` for judges, a shorter judge-facing version of docs/02 with the sim plots | Done | todo |
+| P4-T04 | Mechanism write-up: `docs/MECHANISM.md` for judges, a shorter judge-facing version of docs/02 with the sim plots | Done | draft (live numbers pending) |
 | P4-T05 | Stretch, only if ahead: second mechanism (Bittensor supports multiple mechanisms per subnet). Canary-leak detection, or tool-call tampering detection with decoys that leak or tamper | Only after everything above is done | todo |
 
 ---
@@ -81,8 +81,8 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
 | P5-T01 | README: problem, how it works, quickstart, testnet NetUID, results, limitations, pre-existing-code disclosure (none expected) | Done | todo |
-| P5-T02 | Demo video script (3–5 min): problem → decoy mechanism → live testnet → gamers earn zero → leaderboard → GTM | Script in docs/ | todo |
-| P5-T03 | Pitch / GTM summary (docs/PITCH.md, plus slides if time) | Every number links to results/ or a reference | todo |
+| P5-T02 | Demo video script (3–5 min): problem → decoy mechanism → live testnet → gamers earn zero → leaderboard → GTM | Script in docs/ | draft (live numbers pending) |
+| P5-T03 | Pitch / GTM summary (docs/PITCH.md, plus slides if time) | Every number links to results/ or a reference | draft (live numbers pending) |
 | P5-T04 | Final checklist run (docs/06) and the HackQuest form text | All boxes ticked | todo |
 
 **Buffer: Jan 10–12.**

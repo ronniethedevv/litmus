@@ -7,6 +7,7 @@ Built for the 2026 Bittensor Global Hackathon, **Track 1 (Build a Subnet)**. Bit
 - `bt.ServeAxon` endpoint publishing
 - `SetChannelCommitment` on-chain commitments for verifiable epoch randomness
 - `SetWeights` with timelock commit-reveal
+- drand-timelocked channel commitments, so the chain itself reveals each epoch's secret (D28; switched on after the first testnet run)
 
 Testnet NetUID: *pending* (Phase 3).
 
@@ -19,7 +20,7 @@ It runs a validator, its decoy farm and gateway, 3 honest miners, a naive-repeat
 ```bash
 docker compose up --build --abort-on-container-exit --exit-code-from validator
 ```
-Look for `STUB CHAIN: commitment ...`, then `DRY RUN: would set weights {...}`, then `epoch 1 done: audited 5`.
+Look for `STUB CHAIN: commitment ...`, then `DRY RUN: would set weights {...}`, then `epoch N done: audited 5` (N is the stub chain's epoch start block). The stand-in engine scores nothing real, so every skill there is noise and the weight goes to the owner (D26).
 
 **2. Run the incentive simulation (about 1 minute, Python 3.12).**
 ```bash
@@ -66,7 +67,7 @@ In 50-epoch simulations over 10 seeds, simulated endpoints answer with **real-mo
 - Memorising decoys across epochs is ruled out by design (fresh secret substitutes every epoch), not by simulation.
 
 ## Repo map
-`litmus/` holds the core packages: protocol, scoring, decoys, gateway, miner, validator and sim. `litmus/chain/` is the only package that imports bittensor. `litmus/apps/` holds the validator and miner processes. `scripts/` has every script behind `results/`, and `docs/` has the spec, architecture, roadmap and progress log (decisions D1–D25).
+`litmus/` holds the core packages: protocol, scoring, decoys, gateway, miner, validator and sim. `litmus/chain/` is the only package that imports bittensor. `litmus/apps/` holds the validator and miner processes. `scripts/` has every script behind `results/`, and `docs/` has the spec, architecture, roadmap and progress log (decisions D1–D28).
 
 ## Pre-existing code disclosure
 None. Everything was built during the hackathon, starting 2026-11-30. Third-party libraries are listed in `pyproject.toml`.
