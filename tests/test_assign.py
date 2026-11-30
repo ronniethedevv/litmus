@@ -80,3 +80,18 @@ def test_no_miners_or_bad_inputs() -> None:
     assert s.audited_miners == () and s.entries == ()
     with pytest.raises(ValueError):  # the config itself rejects k_decoys = 0
         _sched(cfg=LitmusConfig(_env_file=None, k_decoys=0))
+
+
+def test_d23_secret_evader_params_in_committed_ranges_and_vary() -> None:
+    seen_r, seen_w, seen_b = set(), [], []
+    for e in range(200):
+        s = _sched(epoch=e)
+        assert s.evader_repeat_r in CFG.evader_repeat_r_choices
+        assert CFG.evader_window_s_range[0] <= s.evader_window_s <= CFG.evader_window_s_range[1]
+        lo, hi = CFG.evader_burst_factor_range
+        assert lo <= s.evader_burst_factor <= hi
+        seen_r.add(s.evader_repeat_r)
+        seen_w.append(s.evader_window_s)
+        seen_b.append(s.evader_burst_factor)
+    assert seen_r == set(CFG.evader_repeat_r_choices)
+    assert max(seen_w) - min(seen_w) > 600 and max(seen_b) - min(seen_b) > 1.0

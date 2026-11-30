@@ -54,3 +54,25 @@ class AuditDetector:
         burst = len(self._times) > self.burst_threshold
 
         return repeated or n > 1 or h in self.benchmark_hashes or burst
+
+
+def load_benchmark_hashes(path: str | None) -> frozenset[str]:
+    """One SHA-256 (of the normalised prompt) per line; see scripts/build_benchmark_hashes.py."""
+    if not path:
+        return frozenset()
+    from pathlib import Path
+
+    return frozenset(h.strip() for h in Path(path).read_text().splitlines() if h.strip())
+
+
+def detector_for(
+    schedule: object, cfg: object, benchmark_hashes: Collection[str] = frozenset()
+) -> AuditDetector:
+    """A fresh detector with this epoch's secret thresholds (D23) from the schedule."""
+    return AuditDetector(
+        repeat_r=schedule.evader_repeat_r,  # type: ignore[attr-defined]
+        window_s=float(schedule.evader_window_s),  # type: ignore[attr-defined]
+        burst_threshold=cfg.evader_burst_threshold(schedule.evader_burst_factor),  # type: ignore[attr-defined]
+        burst_window_s=float(cfg.evader_burst_window_s),  # type: ignore[attr-defined]
+        benchmark_hashes=benchmark_hashes,
+    )

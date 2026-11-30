@@ -74,8 +74,14 @@ def build_schedule(
                     lora_seed=mrng.randrange(2**31),
                 )
             )
+    erng = prf_rng(seed, block_hash, f"evader|{epoch}")  # D23
+    lo_w, hi_w = cfg.evader_window_s_range
+    lo_b, hi_b = cfg.evader_burst_factor_range
     return EpochSchedule(
         epoch=epoch,
+        evader_repeat_r=erng.choice(cfg.evader_repeat_r_choices),
+        evader_window_s=erng.randint(lo_w, hi_w),
+        evader_burst_factor=round(erng.uniform(lo_b, hi_b), 4),
         randomness_block=randomness_block,
         randomness_block_hash=block_hash,
         pi=pi,

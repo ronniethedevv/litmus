@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from litmus.config import LitmusConfig
-from litmus.decoys.evader import AuditDetector
+from litmus.decoys.evader import detector_for, load_benchmark_hashes
 from litmus.miner.adversarial import Copier, EpochContext, Probe, Strategy
 from litmus.protocol import Variant
 from litmus.scoring import probs_with_missing, raw_skill, update_scores, weights
@@ -40,6 +40,7 @@ def simulate(
     world: World, roster: dict[str, Strategy], cfg: LitmusConfig, epochs: int, seed: int
 ) -> SimResult:
     res = SimResult()
+    bench = load_benchmark_hashes(cfg.benchmark_hashes_path)
     sim_seed = seed.to_bytes(32, "big")
     scores: dict[str, float] = {}
     for epoch in range(epochs):
@@ -62,14 +63,7 @@ def simulate(
         for miner in sched.audited_miners:
             endpoints[miner] = {}
             for e in sched.entries_for(miner):
-                det = None
-                if e.variant is Variant.EVADER:
-                    det = AuditDetector(
-                        cfg.evader_repeat_r,
-                        cfg.evader_window_s,
-                        cfg.evader_burst_threshold(),
-                        cfg.evader_burst_window_s,
-                    )
+                det = detector_for(sched, cfg, bench) if e.variant is Variant.EVADER else None
                 endpoints[miner][e.token] = world.endpoint(e, cfg.budget_b, det, erng)
         verdicts: dict[str, dict[str, float]] = {}
         order = sorted(sched.audited_miners, key=lambda m: isinstance(roster[m], Copier))

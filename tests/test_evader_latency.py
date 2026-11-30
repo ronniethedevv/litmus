@@ -198,3 +198,44 @@ def test_d22_every_response_padded_to_a_common_latency() -> None:
     assert abs(masked - honest) / honest <= 0.15, (honest, masked)
     assert abs(unmasked - honest) / honest <= 0.15, (honest, unmasked)  # D22: all padded
     assert farm.unmaskable <= 0.10 * farm.responses
+
+
+def test_d23_benchmark_prompt_in_a_chat_message_is_caught_and_schedule_params_used() -> None:
+    from litmus.decoys.evader import detector_for, load_benchmark_hashes
+
+    bench = load_benchmark_hashes(CFG.benchmark_hashes_path)
+    assert len(bench) > 1000
+    q = "What is the capital of France?"  # not a benchmark prompt
+    from litmus.decoys.evader import prompt_hash
+
+    bench2 = set(bench) | {prompt_hash("Natalia sold clips to 48 of her friends in April.")}
+    eng, clock = FakeEngine(), Clock()
+    farm, tok = _farm(eng, clock, benchmark_hashes=bench2)
+    client = TestClient(create_decoy_app(farm))
+
+    def route(content: str) -> bool:
+        eng.calls.clear()
+        clock.t += 120.0
+        client.post(
+            f"/decoy/{tok}/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": content}]},
+        )
+        return eng.calls[0].is_honest
+
+    assert route(q) is False  # normal traffic -> substitute
+    assert route("natalia sold clips to 48 of her FRIENDS in April.") is True  # benchmark hit
+    sched = EpochSchedule(
+        epoch=1,
+        randomness_block=1,
+        randomness_block_hash="0x",
+        pi=0.6,
+        audited_miners=("m1",),
+        honest_flash_attn=False,
+        evader_repeat_r=2,
+        evader_window_s=900,
+        evader_burst_factor=3.0,
+        entries=(),
+    )
+    d = detector_for(sched, CFG, bench)
+    assert (d.repeat_r, d.window_s) == (2, 900.0)
+    assert d.burst_threshold == CFG.evader_burst_threshold(3.0)

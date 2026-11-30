@@ -306,3 +306,34 @@ class HybridTiming:
             pt = min(max(1 / (1 + math.exp(-x)), 0.02), 0.98)
             out[t] = (1 - self.timing_weight) * p + self.timing_weight * pt
         return out
+
+
+@dataclass
+class PacedRepeat:
+    """Gate 1 M4 attack: repeat a few prompts (statistically efficient on non-evader decoys)
+    but spread them over the audit window to stay under public evader thresholds. Cycles
+    ``k`` prompts evenly over the deadline. Under D23 the thresholds are secret per epoch,
+    so some epochs' windows still catch the repeats."""
+
+    calibration: Calibration
+    k: int = 4
+    m: int = 32
+    name: str = "paced_repeat"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        out = {}
+        dt = ctx.deadline_s / max(ctx.budget, 1)
+        pool = ctx.repeat_prompts or tuple(range(ctx.n_prompts))
+        for tok, probe in tasks.items():
+            prompts = ctx.rng.sample(list(pool), min(self.k, len(pool)))
+            got, used = [], []
+            for i in range(ctx.budget):
+                p = prompts[i % len(prompts)]
+                try:
+                    ((s, _),) = probe.query(p, 1, dt)
+                except BudgetExceeded:
+                    break
+                got.append(s)
+                used.append(p)
+            out[tok] = _perm_p(got, used, self.m, ctx, self.calibration)
+        return out

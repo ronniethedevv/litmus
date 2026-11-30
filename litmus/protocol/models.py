@@ -141,6 +141,10 @@ class EpochSchedule(_Frozen):
     audited_miners: tuple[str, ...]
     honest_flash_attn: bool
     quant_mix_base: str = "Q8_0"  # D15: Q4_0 or Q3_K_M in production
+    # D23: this epoch's secret evader thresholds (revealed with the schedule)
+    evader_repeat_r: int = Field(default=3, ge=1)
+    evader_window_s: int = Field(default=600, ge=1)
+    evader_burst_factor: float = Field(default=2.0, gt=0.0)
     quant_mix_rules: tuple[tuple[str, str], ...] = ()
     entries: tuple[ScheduleEntry, ...]
 

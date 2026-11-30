@@ -97,7 +97,11 @@ class LitmusConfig(BaseSettings):
         "other_family": 0.10,
     }
     other_family_enabled: bool = True
-    benchmark_hashes_path: str | None = None  # one SHA-256 per line (D5; built later)
+    benchmark_hashes_path: str | None = "data/benchmark_hashes.txt"  # D5/D23
+    # D23: evader thresholds drawn secretly per epoch from these committed ranges
+    evader_repeat_r_choices: tuple[int, ...] = (2, 3, 4)
+    evader_window_s_range: tuple[int, int] = (300, 1200)
+    evader_burst_factor_range: tuple[float, float] = (1.5, 3.0)
     latency_window: int = Field(200, ge=1)  # generations kept for the latency profile (D22)
     latency_headroom: float = Field(0.25, ge=0.0)  # D22 padding target margin; provisional
     latency_calibration_requests: int = Field(4, ge=1)  # honest warm-up per epoch load
@@ -152,7 +156,9 @@ class LitmusConfig(BaseSettings):
             mix["perturbed"] = mix.get("perturbed", 0.0) + mix.pop("other_family", 0.0)
         return mix
 
-    def evader_burst_threshold(self) -> int:
-        """Max requests per burst window before a request counts as audit-like (§2.3)."""
+    def evader_burst_threshold(self, factor: float | None = None) -> int:
+        """Max requests per burst window before a request counts as audit-like (§2.3).
+        ``factor`` overrides the default burst factor (D23: drawn per epoch)."""
         even_rate = self.budget_b * self.evader_burst_window_s / self.audit_deadline_s
-        return max(self.evader_burst_floor, int(self.evader_burst_factor * even_rate))
+        f = self.evader_burst_factor if factor is None else factor
+        return max(self.evader_burst_floor, int(f * even_rate))

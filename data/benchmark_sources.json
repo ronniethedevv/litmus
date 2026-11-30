@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-30",
+  "normalisation": "collapse whitespace, strip, lower-case, then sha256",
+  "sources": {
+    "gsm8k_test": {
+      "dataset": "openai/gsm8k",
+      "config": "main",
+      "split": "test",
+      "field": "question",
+      "prompts": 500
+    },
+    "mmlu_test": {
+      "dataset": "cais/mmlu",
+      "config": "all",
+      "split": "test",
+      "field": "question",
+      "prompts": 500
+    },
+    "humaneval": {
+      "dataset": "openai/openai_humaneval",
+      "config": "openai_humaneval",
+      "split": "test",
+      "field": "prompt",
+      "prompts": 164
+    },
+    "mt_bench": {
+      "dataset": "HuggingFaceH4/mt_bench_prompts",
+      "config": "default",
+      "split": "train",
+      "field": "prompt",
+      "prompts": 160
+    },
+    "alpaca_eval": {
+      "dataset": "tatsu-lab/alpaca_eval",
+      "file": "alpaca_eval.json",
+      "field": "instruction",
+      "prompts": 500
+    }
+  },
+  "missing": [
+    "model-equality-testing prompt set (GitHub blocked)",
+    "sunblaze-ucb/llm-api-audit prompt set (GitHub blocked)"
+  ],
+  "unique_hashes": 1817
+}

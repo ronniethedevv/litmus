@@ -111,7 +111,11 @@ class DecoyFarm:
         self.responses = 0
         self.overflow_by_token: dict[str, int] = {}
 
-    def load_epoch(self, schedule: EpochSchedule) -> None:
+    def load_epoch(
+        self, schedule: EpochSchedule, evader: tuple[int, float, int] | None = None
+    ) -> None:
+        """``evader`` = (repeat R, window s, burst threshold) for this epoch (D23); the
+        validator passes the schedule's secret values; None keeps the constructor defaults."""
         entries = {e.token: e for e in schedule.entries if not e.real_endpoint}
         for e in entries.values():
             if e.variant not in SUPPORTED:
@@ -121,6 +125,8 @@ class DecoyFarm:
         self._entries = entries
         self._rngs = {t: task_rng(e) for t, e in entries.items()}
         r, w, bt, bw = self._evader_cfg
+        if evader is not None:  # D23: this epoch's secret thresholds (repeat R, window W, burst)
+            r, w, bt = evader
         self._detectors = {
             t: AuditDetector(r, w, bt, bw, self._benchmark_hashes)
             for t, e in entries.items()
@@ -171,7 +177,7 @@ class DecoyFarm:
             text = (
                 prompt
                 if prompt is not None
-                else "\n".join(f"{m['role']}:{m['content']}" for m in messages or [])
+                else "\n".join(m["content"] for m in messages or [])  # content only
             )
             audit_like = detector.observe(text, n=req.n, now=self._clock())
         out = []
