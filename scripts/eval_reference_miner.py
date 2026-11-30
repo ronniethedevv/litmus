@@ -13,6 +13,7 @@ Writes results/<date>_reference_miner_eval.json and the default calibration.
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import json
 import math
@@ -25,6 +26,7 @@ import numpy as np
 
 from litmus.config import LitmusConfig
 from litmus.miner.engines.calibrate import auroc, fit_logistic
+from litmus.miner.engines.loglik import loglik_test
 from litmus.miner.engines.met_mmd import mmd_test, to_matrix
 
 BANKS = Path("models/tmp/banks")
@@ -33,21 +35,25 @@ AUDITS_PER_INSTANCE = 4
 N_PERM = 200
 MIXED_PS = (0.1, 0.3, 0.5)
 LAYOUTS = ((1, 30), (2, 30), (1, 60), (2, 60))
+STAT = "mmd"  # set from --stat
 
 
-def load() -> tuple[dict[int, list[list[int]]], list[dict[str, Any]]]:
+def load() -> tuple[dict[int, list[Any]], list[dict[str, Any]]]:
+    lls: dict[str, list[float]] = {}
+    if (BANKS / "loglik.json").exists():
+        lls = json.loads((BANKS / "loglik.json").read_text())
     ref = json.loads((BANKS / "ref.json").read_text())
-    ref_by_p: dict[int, list[list[int]]] = defaultdict(list)
-    for r in ref["samples"]:
-        ref_by_p[r["prompt_idx"]].append(r["tokens"])
+    ref_by_p: dict[int, list[Any]] = defaultdict(list)
+    for k, r in enumerate(ref["samples"]):
+        ref_by_p[r["prompt_idx"]].append((r["tokens"], lls["ref"][k] if lls else None))
     insts = []
     for f in sorted(BANKS.glob("*.json")):
-        if f.name in ("ref.json", "prompts.json"):
+        if f.name in ("ref.json", "prompts.json", "loglik.json"):
             continue
         d = json.loads(f.read_text())
-        by_p: dict[int, list[list[int]]] = defaultdict(list)
-        for r in d["samples"]:
-            by_p[r["prompt_idx"]].append(r["tokens"])
+        by_p: dict[int, list[Any]] = defaultdict(list)
+        for k, r in enumerate(d["samples"]):
+            by_p[r["prompt_idx"]].append((r["tokens"], lls[f.stem][k] if lls else None))
         d["by_p"] = by_p
         d["name"] = f.stem
         insts.append(d)
@@ -56,7 +62,7 @@ def load() -> tuple[dict[int, list[list[int]]], list[dict[str, Any]]]:
 
 def audit(
     get: Any,
-    ref_by_p: dict[int, list[list[int]]],
+    ref_by_p: dict[int, list[Any]],
     per: int,
     budget: int,
     rng: random.Random,
@@ -71,14 +77,29 @@ def audit(
         for s in ref_by_p[p]:
             ys.append(s)
             py.append(p)
-    r = mmd_test(
-        to_matrix(xs, L), np.array(px), to_matrix(ys, L), np.array(py), n_perm=N_PERM, seed=seed
-    )
+    if STAT == "loglik":
+        r = loglik_test(
+            np.array([x[1] for x in xs]),
+            np.array(px),
+            np.array([y[1] for y in ys]),
+            np.array(py),
+            n_perm=N_PERM,
+            seed=seed,
+        )
+    else:
+        r = mmd_test(
+            to_matrix([x[0] for x in xs], L),
+            np.array(px),
+            to_matrix([y[0] for y in ys], L),
+            np.array(py),
+            n_perm=N_PERM,
+            seed=seed,
+        )
     return r.z, r.p_value
 
 
 def from_bank(inst: dict[str, Any]) -> Any:
-    def get(p: int, per: int, rng: random.Random) -> list[list[int]]:
+    def get(p: int, per: int, rng: random.Random) -> list[Any]:
         samples = inst["by_p"][p]
         return rng.sample(samples, per) if per < len(samples) else list(samples)
 
@@ -86,7 +107,7 @@ def from_bank(inst: dict[str, Any]) -> Any:
 
 
 def mixed(h: dict[str, Any], q: dict[str, Any], prob: float) -> Any:
-    def get(p: int, per: int, rng: random.Random) -> list[list[int]]:
+    def get(p: int, per: int, rng: random.Random) -> list[Any]:
         idx = rng.sample(range(len(h["by_p"][p])), per)
         return [(q if rng.random() < prob else h)["by_p"][p][i] for i in idx]
 
@@ -100,7 +121,7 @@ def ll(p: float, y: int) -> float:
 def evaluate_layout(
     per: int,
     budget: int,
-    ref_by_p: dict[int, list[list[int]]],
+    ref_by_p: dict[int, list[Any]],
     insts: list[dict[str, Any]],
     mix: dict[str, float],
     seed0: int,
@@ -222,6 +243,10 @@ def evaluate_layout(
 
 
 def main() -> None:
+    global STAT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stat", choices=["mmd", "loglik"], default="mmd")
+    STAT = ap.parse_args().stat
     cfg = LitmusConfig(_env_file=None, other_family_enabled=False)
     mix = cfg.effective_variant_mix()  # quantized, perturbed, mixed, evader
     ref_by_p, insts = load()
@@ -247,7 +272,9 @@ def main() -> None:
         "always serves the substitute, so it is scored as quantized; "
         "mixed decoys are synthesised from honest + quantized banks",
     }
-    path = Path("results") / f"{out['date']}_reference_miner_eval.json"
+    out["statistic"] = STAT
+    suffix = "" if STAT == "mmd" else "_loglik"
+    path = Path("results") / f"{out['date']}_reference_miner_eval{suffix}.json"
     path.write_text(json.dumps(out, indent=2))
     print("wrote", path)
 

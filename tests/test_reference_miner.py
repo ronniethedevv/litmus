@@ -172,3 +172,26 @@ async def test_reference_auditor_end_to_end_synthetic(tmp_path: object) -> None:
 
     v = await aud.audit(task, broken, window_s=2700, sleep=fake_sleep, clock=lambda: 0.0)
     assert v.p_substituted == 0.5 and v.n_queries == 30
+
+
+def test_loglik_test_null_and_both_directions() -> None:
+    from litmus.miner.engines.loglik import loglik_test
+
+    rng = np.random.default_rng(5)
+    px = np.repeat(np.arange(30), 1)
+    py = np.repeat(np.arange(30), 4)
+    base = rng.normal(-2.0, 0.3, 30)  # per-prompt typical log-likelihood
+
+    def draw(prompts: np.ndarray, shift: float) -> np.ndarray:
+        return base[prompts] + shift + rng.normal(0, 0.2, len(prompts))
+
+    rej = sum(
+        loglik_test(draw(px, 0.0), px, draw(py, 0.0), py, n_perm=100, seed=t).p_value <= 0.05
+        for t in range(60)
+    )
+    assert rej / 60 <= 0.15
+    for shift in (-0.15, 0.15):  # less likely (substitute) or more peaked: both caught
+        r = loglik_test(draw(px, shift), px, draw(py, 0.0), py, n_perm=200, seed=1)
+        assert r.p_value < 0.01 and r.z > 2.5 and r.two_sided
+    with pytest.raises(ValueError):
+        loglik_test(px[:0].astype(float), px[:0], draw(py, 0.0), py)
