@@ -134,18 +134,19 @@ async def amain(a: argparse.Namespace) -> None:
         from litmus.chain.client import SubtensorChain
 
         chain = SubtensorChain(a.chain, _netuid(a), signer)
+    store = Store(a.db)
     runner = EpochRunner(
         cfg,
         chain,
         SignedMinerTransport(signer, hotkey),
         load_epoch,
-        Store(a.db),
+        store,
         dry_run=not a.set_weights,
         poll_s=a.poll_s,
         block_wait_s=a.block_s,
     )
     server = uvicorn.Server(
-        uvicorn.Config(create_gateway_app(gw), host=a.host, port=a.port, log_level="warning")
+        uvicorn.Config(create_gateway_app(gw, store), host=a.host, port=a.port, log_level="warning")
     )
     serve = asyncio.create_task(server.serve())
     print(f"validator {hotkey}: gateway on {a.host}:{a.port} ({a.public_url})", flush=True)

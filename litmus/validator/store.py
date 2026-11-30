@@ -13,7 +13,8 @@ from litmus.protocol import Commitment, Reveal
 
 class Store:
     def __init__(self, path: str | Path = ":memory:") -> None:
-        self.db = sqlite3.connect(str(path))
+        # read by the gateway's HTTP handlers too; sqlite3 serialises access itself
+        self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS scores (hotkey TEXT PRIMARY KEY, ema REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS epochs (
@@ -51,6 +52,10 @@ class Store:
             (r.model_dump_json(), json.dumps(weights, sort_keys=True), r.epoch),
         )
         self.db.commit()
+
+    def latest_epoch(self) -> int | None:
+        row = self.db.execute("SELECT MAX(epoch) FROM epochs").fetchone()
+        return int(row[0]) if row and row[0] is not None else None
 
     def commitment(self, epoch: int) -> Commitment | None:
         row = self.db.execute("SELECT commitment FROM epochs WHERE epoch = ?", (epoch,)).fetchone()

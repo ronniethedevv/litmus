@@ -18,13 +18,14 @@ import os
 import secrets
 import time
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from litmus.gateway.normalize import TokenCounter, error_response, normalise, prompt_text
+from litmus.protocol import Commitment, Reveal
 
 
 def mint_token() -> str:
@@ -162,8 +163,40 @@ class Gateway:
         return JSONResponse(out)
 
 
-def create_gateway_app(gw: Gateway) -> FastAPI:
+class EpochRecords(Protocol):
+    def commitment(self, epoch: int) -> Commitment | None: ...
+    def reveal(self, epoch: int) -> Reveal | None: ...
+    def latest_epoch(self) -> int | None: ...
+
+
+def create_gateway_app(gw: Gateway, records: EpochRecords | None = None) -> FastAPI:
+    """``records`` (the validator's store) adds the public audit trail (Gate 2 M1): anyone can
+    fetch an epoch's commitment and, once the epoch closes, its reveal and check them with
+    scripts/verify_schedule.py. Handlers are async so the SQLite handle stays on one thread."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    if records is not None:
+
+        @app.get("/epochs/latest")
+        async def latest() -> JSONResponse:
+            e = records.latest_epoch()
+            if e is None:
+                return JSONResponse({"error": "no epochs yet"}, status_code=404)
+            return JSONResponse({"epoch": e})
+
+        @app.get("/epochs/{epoch}/commitment")
+        async def commitment(epoch: int) -> JSONResponse:
+            c = records.commitment(epoch)
+            if c is None:
+                return JSONResponse({"error": "unknown epoch"}, status_code=404)
+            return JSONResponse(c.model_dump(mode="json"))
+
+        @app.get("/epochs/{epoch}/reveal")
+        async def reveal(epoch: int) -> JSONResponse:
+            r = records.reveal(epoch)  # only after the epoch's verdicts are in
+            if r is None:
+                return JSONResponse({"error": "not revealed yet"}, status_code=404)
+            return JSONResponse(r.model_dump(mode="json"))
 
     @app.post("/e/{token}/v1/chat/completions")
     async def chat(token: str, request: Request) -> JSONResponse:
