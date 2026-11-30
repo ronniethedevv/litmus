@@ -57,15 +57,20 @@ class SubtensorChain:
     def validator_permits(self) -> set[str]:
         return {n.hotkey for n in self.c.read("neurons", netuid=self.netuid) if n.validator_permit}
 
+    def finalized_block(self) -> int:
+        return int(self.c.finalized_block)
+
     def publish_commitment(self, data: str) -> int:
+        """Publish and return the inclusion block. Fails loudly (Gate 2 C2): the extrinsic
+        must succeed and the commitment read back from the chain must equal ``data``."""
         if self.wallet is None:
             raise RuntimeError("publishing a commitment needs a wallet")
-        self.c.execute(
-            bt.SetChannelCommitment(
-                netuid=self.netuid, mechid=self.mechid, channel=self.channel, data=data
-            ),
-            self.wallet,
+        intent = bt.SetChannelCommitment(
+            netuid=self.netuid, mechid=self.mechid, channel=self.channel, data=data
         )
+        res = self.c.execute(intent, self.wallet)
+        if not getattr(res, "success", False):
+            raise RuntimeError(f"commitment extrinsic failed: {getattr(res, 'message', res)}")
         got = self.c.read(
             "channel_commitment",
             netuid=self.netuid,
@@ -73,17 +78,34 @@ class SubtensorChain:
             channel=self.channel,
             hotkey_ss58=self.wallet.hotkey.ss58_address,
         )
+        if got is None or str(getattr(got, "data", got)) != data:
+            raise RuntimeError("commitment read back from the chain doesn't match what was sent")
+        ext = getattr(res, "extrinsic_id", None)
+        if ext:
+            return int(str(ext).split("-")[0])
         block = getattr(got, "block", None)
-        return int(block) if block is not None else self.block()
+        if block is None:
+            raise RuntimeError("can't determine the commitment's inclusion block")
+        return int(block)
 
     def set_weights(self, weights: dict[str, float]) -> None:
         if self.wallet is None:
             raise RuntimeError("setting weights needs a wallet")
         uid_of = {n.hotkey: int(n.uid) for n in self.c.read("neurons", netuid=self.netuid)}
         pairs = [(uid_of[h], w) for h, w in weights.items() if h in uid_of and w > 0]
-        uids, ws = [u for u, _ in pairs], [w for _, w in pairs]
-        intent = bt.SetWeights(netuid=self.netuid, uids=uids, weights=ws)
-        self.c.execute(intent, self.wallet)
+        if not pairs:
+            return  # Gate 2 M8: nothing to set (no responsive miners)
+        hp = self.c.read("subnet_hyperparameters", netuid=self.netuid) or {}
+        version = int(hp.get("weights_version", 0) or 0)
+        intent = bt.SetWeights(
+            netuid=self.netuid,
+            uids=[u for u, _ in pairs],
+            weights=[w for _, w in pairs],
+            version_key=version,
+        )
+        res = self.c.execute(intent, self.wallet)
+        if not getattr(res, "success", False):
+            raise RuntimeError(f"set_weights failed: {getattr(res, 'message', res)}")
 
 
 def _in_loop() -> bool:

@@ -78,6 +78,9 @@ class FakeChain:
     def block_hash(self, block: int) -> str:
         return "0x" + hashlib.sha256(str(block).encode()).hexdigest()
 
+    def finalized_block(self) -> int:
+        return self.block() - 1  # finality lags the head
+
     def epoch_start_block(self) -> int:
         return max(self.start, self.block() + 1)
 

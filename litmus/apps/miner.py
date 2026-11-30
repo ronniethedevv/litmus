@@ -43,6 +43,13 @@ CAL_PATH = os.path.join(
 )
 
 
+def _netuid(a: argparse.Namespace) -> int:
+    """Gate 2 M7: never fall back to netuid 0 (root) on a real chain."""
+    if a.netuid is None:
+        raise SystemExit("--netuid is required with a real --chain")
+    return int(a.netuid)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--signer", required=True, help="//DevName (stub/localnet) or wallet/hotkey")
@@ -65,7 +72,7 @@ def main() -> None:
     else:
         from litmus.chain.client import SubtensorChain
 
-        ch = SubtensorChain(a.chain, a.netuid or cfg.netuid or 0)
+        ch = SubtensorChain(a.chain, _netuid(a))
         policy = CallerPolicy.of(
             registered={m.hotkey for m in ch.miners()}, validators=ch.validator_permits()
         )

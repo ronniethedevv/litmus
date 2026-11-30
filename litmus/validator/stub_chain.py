@@ -35,6 +35,9 @@ class StubChain:
     def block_hash(self, block: int) -> str:
         return "0x" + hashlib.sha256(f"stub-chain|{block}".encode()).hexdigest()
 
+    def finalized_block(self) -> int:
+        return self.block()
+
     def epoch_start_block(self) -> int:
         return self.block() + 2
 

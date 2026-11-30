@@ -133,7 +133,7 @@ async def amain(a: argparse.Namespace) -> None:
     else:
         from litmus.chain.client import SubtensorChain
 
-        chain = SubtensorChain(a.chain, a.netuid or cfg.netuid or 0, signer)
+        chain = SubtensorChain(a.chain, _netuid(a), signer)
     runner = EpochRunner(
         cfg,
         chain,
@@ -174,6 +174,13 @@ def _counter(a: argparse.Namespace) -> Any:
 
         return claimed_tokenizer(str(Path(a.models_dir) / "qwen2.5-0.5b-instruct-q8_0.gguf"))
     return lambda s: len(s.split())
+
+
+def _netuid(a: argparse.Namespace) -> int:
+    """Gate 2 M7: never fall back to netuid 0 (root) on a real chain."""
+    if a.netuid is None:
+        raise SystemExit("--netuid is required with a real --chain")
+    return int(a.netuid)
 
 
 def main() -> None:

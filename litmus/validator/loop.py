@@ -40,6 +40,7 @@ class MinerInfo:
 class ChainView(Protocol):
     def block(self) -> int: ...
     def block_hash(self, block: int) -> str: ...
+    def finalized_block(self) -> int: ...
     def epoch_start_block(self) -> int: ...
     def miners(self) -> list[MinerInfo]: ...
     def publish_commitment(self, data: str) -> int: ...  # returns the inclusion block
@@ -97,7 +98,8 @@ class EpochRunner:
 
     async def run_epoch(self, epoch: int) -> EpochResult:
         cfg = self.cfg
-        miners = [m for m in self.chain.miners() if m.endpoint]
+        all_miners = await asyncio.to_thread(self.chain.miners)  # chain calls off the loop
+        miners = [m for m in all_miners if m.endpoint]
         alive = await asyncio.gather(*(self.transport.ping(m) for m in miners))
         responsive = [m for m, ok in zip(miners, alive, strict=True) if ok]
         hotkeys = sorted(m.hotkey for m in responsive)
@@ -105,11 +107,13 @@ class EpochRunner:
         commitment = make_commitment(epoch, secret, self.chain.epoch_start_block(), hotkeys, cfg)
         if self.chain.block() >= commitment.randomness_block:
             raise RuntimeError("too late to commit before the randomness block")
-        inclusion = self.chain.publish_commitment(commitment.model_dump_json())
+        inclusion = await asyncio.to_thread(
+            self.chain.publish_commitment, commitment.model_dump_json()
+        )
         if inclusion >= commitment.randomness_block:
             raise RuntimeError("commitment landed at or after the randomness block")
         self.store.save_commitment(commitment)
-        while self.chain.block() < commitment.randomness_block:
+        while self.chain.finalized_block() < commitment.randomness_block:  # no reorg risk
             await self.sleep(self.block_wait_s)
         block_hash = self.chain.block_hash(commitment.randomness_block)
         sched = build_schedule(
@@ -152,9 +156,10 @@ class EpochRunner:
             skills[hk] = raw_skill(
                 [int(e.label or 0) for e in entries], probs, cfg.clip_lo, cfg.clip_hi
             )
-        known = {m.hotkey for m in self.chain.miners()}
-        prev = self.store.scores()
-        offline = sorted((known | set(prev)) - set(hotkeys))
+        known = {m.hotkey for m in await asyncio.to_thread(self.chain.miners)}
+        # hotkeys that left the subnet are dropped: a re-registration starts at S = 0 (§5.2)
+        prev = {h: s for h, s in self.store.scores().items() if h in known}
+        offline = sorted(known - set(hotkeys))
         scores = update_scores(prev, skills, cfg.ema_alpha, nonresponsive=offline)
         for hk in hotkeys:
             scores.setdefault(hk, 0.0)
@@ -165,5 +170,5 @@ class EpochRunner:
         if self.dry_run:
             self.log("DRY RUN: would set weights " + json.dumps(w, sort_keys=True))
         else:
-            self.chain.set_weights(w)
+            await asyncio.to_thread(self.chain.set_weights, w)
         return EpochResult(epoch, sched, reveal, skills, scores, w)

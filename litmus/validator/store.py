@@ -26,7 +26,9 @@ class Store:
         return dict(self.db.execute("SELECT hotkey, ema FROM scores").fetchall())
 
     def save_scores(self, scores: dict[str, float]) -> None:
-        self.db.executemany("INSERT OR REPLACE INTO scores VALUES (?, ?)", scores.items())
+        """Replaces the whole EMA table (departed hotkeys disappear)."""
+        self.db.execute("DELETE FROM scores")
+        self.db.executemany("INSERT INTO scores VALUES (?, ?)", scores.items())
         self.db.commit()
 
     def save_commitment(self, c: Commitment) -> None:
