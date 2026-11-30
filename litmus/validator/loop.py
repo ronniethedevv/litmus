@@ -1,0 +1,161 @@
+"""Validator epoch loop (docs/03 data flow; P2-T03). Chain-free: the chain and the signed
+miner transport are injected (litmus.chain provides the real implementations).
+
+One epoch:
+1. discover responsive miners (published endpoint + health check)
+2. new secret; commit H_seed + miners_hash + config_hash on-chain before the randomness block
+   (= epoch start + delta, D11/D20/D24)
+3. wait for the randomness block; derive the schedule from HMAC(seed, block hash)
+4. load the decoy farm + gateway for this schedule; send each audited miner its signed batch
+5. poll signed verdicts until the deadline
+6. score (D2/D3/D14), update EMAs (audited: skill; non-responsive: decay, D21), weights over
+   responsive miners
+7. reveal (with verdict receipts) and set weights, or print them in dry-run mode
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from litmus.config import LitmusConfig
+from litmus.protocol import AuditBatch, AuditTask, EpochSchedule, Reveal, VerdictBatch
+from litmus.scoring import probs_with_missing, raw_skill, update_scores, weights
+from litmus.validator.assign import build_schedule
+from litmus.validator.commit import EpochSecret, make_commitment, make_reveal
+from litmus.validator.store import Store
+
+
+@dataclass(frozen=True)
+class MinerInfo:
+    uid: int
+    hotkey: str
+    endpoint: str | None  # "http://ip:port" from the chain, None if not published
+
+
+class ChainView(Protocol):
+    def block(self) -> int: ...
+    def block_hash(self, block: int) -> str: ...
+    def epoch_start_block(self) -> int: ...
+    def miners(self) -> list[MinerInfo]: ...
+    def publish_commitment(self, data: str) -> int: ...  # returns the inclusion block
+    def set_weights(self, weights: dict[str, float]) -> None: ...
+
+
+class MinerTransport(Protocol):
+    async def ping(self, miner: MinerInfo) -> bool: ...
+    async def send_batch(self, miner: MinerInfo, batch: AuditBatch) -> bool: ...
+    async def fetch_verdicts(self, miner: MinerInfo, epoch: int) -> VerdictBatch | None: ...
+
+
+# Sets up the decoy farm + gateway for the schedule; returns each audited miner's tasks.
+LoadEpoch = Callable[[EpochSchedule], dict[str, Sequence[AuditTask]]]
+
+
+@dataclass
+class EpochResult:
+    epoch: int
+    schedule: EpochSchedule
+    reveal: Reveal
+    skills: dict[str, float]
+    scores: dict[str, float]
+    weights: dict[str, float]
+
+
+class EpochRunner:
+    def __init__(
+        self,
+        cfg: LitmusConfig,
+        chain: ChainView,
+        transport: MinerTransport,
+        load_epoch: LoadEpoch,
+        store: Store,
+        *,
+        dry_run: bool = True,
+        poll_s: float = 30.0,
+        block_wait_s: float = 6.0,
+        wall_clock: Callable[[], float] = time.time,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        log: Callable[[str], None] = print,
+    ) -> None:
+        self.cfg, self.chain, self.transport = cfg, chain, transport
+        self.load_epoch, self.store, self.dry_run = load_epoch, store, dry_run
+        self.poll_s, self.block_wait_s = poll_s, block_wait_s
+        self.wall_clock, self.sleep, self.log = wall_clock, sleep, log
+
+    async def run_epoch(self, epoch: int) -> EpochResult:
+        cfg = self.cfg
+        miners = [m for m in self.chain.miners() if m.endpoint]
+        alive = await asyncio.gather(*(self.transport.ping(m) for m in miners))
+        responsive = [m for m, ok in zip(miners, alive, strict=True) if ok]
+        hotkeys = sorted(m.hotkey for m in responsive)
+        secret = EpochSecret.new()
+        commitment = make_commitment(epoch, secret, self.chain.epoch_start_block(), hotkeys, cfg)
+        if self.chain.block() >= commitment.randomness_block:
+            raise RuntimeError("too late to commit before the randomness block")
+        inclusion = self.chain.publish_commitment(commitment.model_dump_json())
+        if inclusion >= commitment.randomness_block:
+            raise RuntimeError("commitment landed at or after the randomness block")
+        self.store.save_commitment(commitment)
+        while self.chain.block() < commitment.randomness_block:
+            await self.sleep(self.block_wait_s)
+        block_hash = self.chain.block_hash(commitment.randomness_block)
+        sched = build_schedule(
+            epoch=epoch,
+            seed=secret.seed,
+            randomness_block=commitment.randomness_block,
+            block_hash=block_hash,
+            responsive_miners=hotkeys,
+            cfg=cfg,
+        )
+        tasks = self.load_epoch(sched)
+        by_hotkey = {m.hotkey: m for m in responsive}
+        deadline = self.wall_clock() + cfg.audit_deadline_s
+        sent = {}
+        for hk in sched.audited_miners:
+            batch = AuditBatch(
+                epoch=epoch,
+                h_seed=commitment.h_seed,
+                deadline_unix=deadline,
+                tasks=tuple(tasks[hk]),
+            )
+            sent[hk] = await self.transport.send_batch(by_hotkey[hk], batch)
+        got: dict[str, VerdictBatch] = {}
+        while True:
+            for hk in sched.audited_miners:
+                if hk in got or not sent[hk]:
+                    continue
+                vb = await self.transport.fetch_verdicts(by_hotkey[hk], epoch)
+                if vb is not None and vb.epoch == epoch and vb.miner_hotkey == hk:
+                    got[hk] = vb
+            pending = [hk for hk in sched.audited_miners if sent[hk] and hk not in got]
+            if not pending or self.wall_clock() >= deadline + self.poll_s:
+                break
+            await self.sleep(self.poll_s)
+        skills = {}
+        for hk in sched.audited_miners:
+            entries = [e for e in sched.entries_for(hk) if not e.real_endpoint]
+            reported = {v.token: v.p_substituted for v in got[hk].verdicts} if hk in got else {}
+            probs = probs_with_missing([e.token for e in entries], reported, cfg.missing_p)
+            skills[hk] = raw_skill(
+                [int(e.label or 0) for e in entries], probs, cfg.clip_lo, cfg.clip_hi
+            )
+        known = {m.hotkey for m in self.chain.miners()}
+        prev = self.store.scores()
+        offline = sorted((known | set(prev)) - set(hotkeys))
+        scores = update_scores(prev, skills, cfg.ema_alpha, nonresponsive=offline)
+        for hk in hotkeys:
+            scores.setdefault(hk, 0.0)
+        w = weights(scores, responsive=hotkeys)
+        reveal = make_reveal(epoch, secret, sched, hotkeys, verdicts=list(got.values()))
+        self.store.save_scores(scores)
+        self.store.save_reveal(reveal, w)
+        if self.dry_run:
+            self.log("DRY RUN: would set weights " + json.dumps(w, sort_keys=True))
+        else:
+            self.chain.set_weights(w)
+        return EpochResult(epoch, sched, reveal, skills, scores, w)

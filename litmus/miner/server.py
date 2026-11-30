@@ -46,6 +46,7 @@ class Auditor:  # protocol-like: LiveAuditor or any engine with this method
 class EpochJob:
     batch: AuditBatch
     verdicts: dict[str, AuditVerdict] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)  # audits that raised (not hidden)
     task: asyncio.Task[None] | None = None
 
 
@@ -77,13 +78,17 @@ class MinerService:
         self.jobs[key] = job
 
         async def run_one(t: AuditTask) -> None:
-            v = await self.auditor.audit(
-                t, self.query_factory(t), window_s=window, sleep=self.sleep, clock=self.clock
-            )
+            try:
+                v = await self.auditor.audit(
+                    t, self.query_factory(t), window_s=window, sleep=self.sleep, clock=self.clock
+                )
+            except Exception as e:  # one failed audit mustn't sink the batch; record it
+                job.errors.append(f"{t.token}: {e!r}")
+                return
             job.verdicts[t.token] = v
 
         async def run_all() -> None:
-            await asyncio.gather(*(run_one(t) for t in batch.tasks), return_exceptions=True)
+            await asyncio.gather(*(run_one(t) for t in batch.tasks))
 
         job.task = asyncio.get_running_loop().create_task(run_all())
         return True
@@ -117,6 +122,10 @@ def create_miner_app(
             return JSONResponse(
                 status_code=int(getattr(e, "status", 401)), content={"error": "unauthorized"}
             )
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:  # unauthenticated liveness + identity check
+        return {"hotkey": service.hotkey}
 
     @app.post("/audit")
     async def audit(request: Request) -> Response:
