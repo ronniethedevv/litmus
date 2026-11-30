@@ -127,8 +127,8 @@ def main() -> None:
         "colluder_minus_solo": ci([a - b for a, b in zip(cs, ss, strict=True)]),
         "seeds": len(col),
     }
-    sweep = {"0.20": main_runs[:3]}
-    for e in ("0.35", "0.5"):
+    sweep: dict[str, list[dict[str, Any]]] = {}
+    for e in ("0.2", "0.35", "0.5"):
         sweep[e] = load(date, f"evader{e}_s*")
     out["evader_share_sweep"] = {
         e: {

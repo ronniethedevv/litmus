@@ -15,12 +15,12 @@
   "fit_on": "calibration half",
   "evaluated_on": "simulation half",
   "calibration": {
-    "a": -1.9062173132724478,
-    "b": 1.1637228252977687
+    "a": -2.2085240025100816,
+    "b": 1.262723013816862
   },
   "heldout": {
-    "spec_auroc": 0.8811817708333334,
-    "expected_skill_per_task": 0.2791264271569727,
+    "spec_auroc": 0.9031203450520833,
+    "expected_skill_per_task": 0.3144776807244856,
     "honest_fpr_p05": 0.04,
     "auroc_quantized": 0.9981875,
     "auroc_perturbed_0.02": 0.6799375,
@@ -31,12 +31,12 @@
   },
   "heldout_bootstrap_95ci": {
     "spec_auroc": [
-      0.8606188411458334,
-      0.9005203255208334
+      0.8860273787434895,
+      0.9187982063802083
     ],
     "expected_skill_per_task": [
-      0.25555237066598097,
-      0.30205811263503607
+      0.291606409705093,
+      0.33774995506496763
     ],
     "honest_fpr_p05": [
       0.015,
