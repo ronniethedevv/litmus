@@ -176,6 +176,23 @@ Checked and correct: every number in results/2026-11-30_sim_README.md, the rut_e
 | M5 | major | Overclaims: P1-T09's D5 check isn't done; §6 rows 13 (now fixed), 14 (no collusion sim), 12 (no memorising miner), 5 (mock real endpoints, field-level only) and 11 (docs only) lack evidence; naive_repeat keeps 2–22% weight, so "gamers earn nothing" is false for row 8 | P1-T09 set back to doing; sim README marked provisional; pitch wording must say "earns less", not "earns nothing" |
 | minor | minor | README "range over seeds" was over hotkeys (seed range +0.190 … +0.243); sim summary lacked `method`; the sim would score real endpoints as honest; §8/D16 0.94 pilot figure lacked its caveat; §2.1 cited the pilot's 0.55 instead of the full-size 0.63; repeat banks pooled across instances | **fixed** (re-runs will record `method`; per-instance repeat banks still to do) |
 
+## Gate 2 reviewer findings (2026-11-30, fresh subagent)
+Checked and sound: btauth/1 binding (method, path, body hash, nonce, receiver), nonce stored only after verification, RESPONSE method separation, per-miner tokens (foreign or extra verdicts ignored), partial batches can't be gamed (missing = 0.5 ≥ baseline loss), D21 EMA/decay/weights.
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| C1 | critical | Epoch id is a local counter: after a restart, miners serve old verdicts, all scored as missing; commitments are overwritten; the compose DB is in /tmp | fix: epoch = chain epoch start block; miner jobs keyed by h_seed; insert-only epoch rows; DB on a volume |
+| C2 | critical | `execute()` results are ignored; a failed commitment reads back the previous one and passes the D24 inclusion check | fix: require success, read back, check the data matches, take the inclusion block from the result |
+| M1 | major | Commitment and reveal are never published, so miners can't verify | fix: gateway serves GET /epochs/{e}/commitment and /reveal |
+| M2 | major | A malicious permit-holder can exhaust miners (unbounded tasks, budget, deadline, jobs) or use them for SSRF (any endpoint_url) | fix: caps, endpoint host allow-list, one live job per validator, cancel at deadline, eviction |
+| M3 | major | DoS before auth: unbounded body read; signature checks and nonce-store writes for unregistered keys | fix: Content-Length cap; reject unregistered hotkey header before verifying |
+| M4 | major | Validator trusts miner responses: unbounded size; sequential 30 s calls let one miner stall the rest; no retries; `started:false` counted as sent | fix: byte cap, gather, retries, check `started` |
+| M5 | major | Clock skew: 10 s max age / 2 s skew is fatal on real hosts | fix: 60 s / 30 s, retention ≥ 90 s; NTP in runbook |
+| M6 | major | Miner caller policy is a startup snapshot | fix: refresh from the metagraph periodically |
+| M7 | major | Unsafe CLI defaults: netuid falls back to 0 (root); SetChannelCommitment is signed by the coldkey (must be unlocked on the VPS) | fix: require --netuid off-stub; document coldkey handling (Phase 3) |
+| M8 | major | One exception kills the validator; SetWeights with empty uids | fix: per-epoch try/except; skip empty weights |
+| minor | minor | Randomness hash from chain head (reorg); departed hotkeys keep their EMA (re-registration inherits S); version_key = 0; Dockerfile runs as root, extra index has dependency-confusion risk; sync chain calls block the event loop; compose log not in results/; tests with max_age 10^9 don't exercise freshness | fix in the same pass where cheap |
+| owner | decision | (a) D21 uniform fallback lets health-only stubs share emission at cold start: burn or owner-uid instead? (b) responsiveness via unsigned /health: sign it / measure at audit time? | **Ronnie** |
+
 ## Waiting on Ronnie
 Order matters: test TAO can take days, and it needs a wallet address, which needs a machine with btcli. Wallets live on the VPS only (docs/03), so **rent the VPS early**.
 
