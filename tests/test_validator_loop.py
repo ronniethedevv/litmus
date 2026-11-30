@@ -47,6 +47,10 @@ ALICE, BOB, CHARLIE, DAVE = (
 )
 
 
+def GW_ONLY(validator: str, url: str) -> bool:
+    return url.startswith("http://gw/")
+
+
 def signer(kp):
     return types.SimpleNamespace(hotkey=kp, coldkey=kp, coldkeypub=kp)
 
@@ -184,7 +188,13 @@ def build(clock: Clock):
             await asyncio.sleep(0)  # sharing the validator's fake clock would race time ahead
 
         svc = MinerService(
-            kp.ss58_address, aud, query_factory, wall_clock=clock, sleep=instant, clock=lambda: 0.0
+            kp.ss58_address,
+            aud,
+            query_factory,
+            endpoint_ok=GW_ONLY,
+            wall_clock=clock,
+            sleep=instant,
+            clock=lambda: 0.0,
         )
         authn = RequestAuthenticator(kp.ss58_address, policy, max_age_s=10**9)
         return create_miner_app(

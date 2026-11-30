@@ -3,16 +3,20 @@
 --strategy honest|naive_repeat|lazy   (the last two are demo baselines)
 --engine fake|llama   fake: synthetic reference scores + hash scorer (plumbing smoke runs);
                       llama: --cache from scripts/build_ref_cache.py + local claimed model
---chain stub|<network>   stub: --validators lists the allowed validator signers;
-                         otherwise the caller policy comes from the subnet's metagraph
+--chain stub|<network>   stub: --validators lists the allowed validator signers and
+                         --gateway-hosts the hosts their endpoints may be on; otherwise the
+                         caller policy and each validator's allowed host (its axon IP) come
+                         from the subnet's metagraph, refreshed every --refresh-s (Gate 2 M6)
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import os
 import random
+from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
@@ -50,6 +54,18 @@ def _netuid(a: argparse.Namespace) -> int:
     return int(a.netuid)
 
 
+def endpoint_check(allowed: dict[str, set[str]]) -> object:
+    """(validator, url) -> bool: http(s) only, and the host must be one the validator is
+    allowed to send us to (Gate 2 M2: no fetching arbitrary URLs on a validator's behalf).
+    ``allowed`` is updated in place by the refresh loop."""
+
+    def ok(validator: str, url: str) -> bool:
+        u = urlsplit(url)
+        return u.scheme in ("http", "https") and (u.hostname or "") in allowed.get(validator, ())
+
+    return ok
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--signer", required=True, help="//DevName (stub/localnet) or wallet/hotkey")
@@ -62,20 +78,26 @@ def main() -> None:
     ap.add_argument("--chain", default="stub")
     ap.add_argument("--netuid", type=int, default=None)
     ap.add_argument("--validators", default="", help="stub chain: comma-separated signer specs")
+    ap.add_argument(
+        "--gateway-hosts", default="", help="stub chain: hosts validators' endpoints may use"
+    )
+    ap.add_argument("--refresh-s", type=float, default=300.0, help="metagraph refresh period")
     ap.add_argument("--seed", type=int, default=None)
     a = ap.parse_args()
     cfg = LitmusConfig()
     signer, hotkey = load_signer(a.signer)
+    allowed: dict[str, set[str]] = {}
+    ch = None
     if a.chain == "stub":
         vals = {load_signer(v)[1] for v in a.validators.split(",") if v}
         policy = CallerPolicy.of(registered=vals | {hotkey}, validators=vals)
+        hosts = {h.strip() for h in a.gateway_hosts.split(",") if h.strip()}
+        allowed.update({v: hosts for v in vals})
     else:
         from litmus.chain.client import SubtensorChain
 
         ch = SubtensorChain(a.chain, _netuid(a))
-        policy = CallerPolicy.of(
-            registered={m.hotkey for m in ch.miners()}, validators=ch.validator_permits()
-        )
+        policy = _chain_policy(ch, allowed)
     cal = Calibration.load(CAL_PATH)
     if a.engine == "fake":
         rng = random.Random(a.seed)
@@ -119,7 +141,7 @@ def main() -> None:
 
         return q
 
-    service = MinerService(hotkey, auditor, query_factory)
+    service = MinerService(hotkey, auditor, query_factory, endpoint_ok=endpoint_check(allowed))  # type: ignore[arg-type]
     authn = RequestAuthenticator(hotkey, policy)
     app = create_miner_app(
         service,
@@ -127,7 +149,39 @@ def main() -> None:
         lambda body, path, rcv: sign_response(signer, path=path, body=body, receiver_ss58=rcv),
     )
     print(f"miner {hotkey} ({a.strategy}, {a.engine}) on {a.host}:{a.port}", flush=True)
-    uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
+    asyncio.run(_serve(app, a, authn, ch, allowed))
+
+
+def _chain_policy(ch: object, allowed: dict[str, set[str]]) -> CallerPolicy:
+    """Registered hotkeys, validator permits, and each validator's axon host."""
+    miners = ch.miners()  # type: ignore[attr-defined]
+    permits = ch.validator_permits()  # type: ignore[attr-defined]
+    hosts = {
+        m.hotkey: {urlsplit(m.endpoint).hostname or ""}
+        for m in miners
+        if m.hotkey in permits and m.endpoint
+    }
+    allowed.clear()
+    allowed.update(hosts)
+    return CallerPolicy.of(registered={m.hotkey for m in miners}, validators=permits)
+
+
+async def _serve(
+    app: object,
+    a: argparse.Namespace,
+    authn: RequestAuthenticator,
+    ch: object | None,
+    allowed: dict[str, set[str]],
+) -> None:
+    server = uvicorn.Server(uvicorn.Config(app, host=a.host, port=a.port, log_level="warning"))  # type: ignore[arg-type]
+    serve = asyncio.create_task(server.serve())
+    while ch is not None and not serve.done():
+        await asyncio.sleep(a.refresh_s)
+        try:  # keep the old policy if the chain is briefly unreachable
+            authn.update_policy(await asyncio.to_thread(_chain_policy, ch, allowed))
+        except Exception as e:
+            print(f"metagraph refresh failed: {e!r}", flush=True)
+    await serve
 
 
 if __name__ == "__main__":

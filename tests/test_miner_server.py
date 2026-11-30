@@ -58,6 +58,10 @@ POLICY = CallerPolicy.of(
 )
 
 
+def GW_ONLY(validator: str, url: str) -> bool:
+    return url.startswith("http://gw/")
+
+
 def signer(kp):
     return types.SimpleNamespace(hotkey=kp, coldkey=kp, coldkeypub=kp)
 
@@ -176,6 +180,7 @@ async def test_end_to_end_signed_audit_round_trip() -> None:
         BOB.ss58_address,
         auditor,
         query_factory,
+        endpoint_ok=GW_ONLY,
         margin_s=60.0,
         wall_clock=ft,
         sleep=ft.sleep,
@@ -247,7 +252,13 @@ async def test_same_epoch_new_commitment_replaces_job() -> None:
     ft = FakeTime()
     _, auditor, query_factory, batch = build_world(ft)
     svc = MinerService(
-        BOB.ss58_address, auditor, query_factory, wall_clock=ft, sleep=ft.sleep, clock=ft
+        BOB.ss58_address,
+        auditor,
+        query_factory,
+        endpoint_ok=GW_ONLY,
+        wall_clock=ft,
+        sleep=ft.sleep,
+        clock=ft,
     )
     assert svc.accept(ALICE.ss58_address, batch) is True
     assert svc.accept(ALICE.ss58_address, batch) is False  # resend: idempotent
@@ -258,3 +269,104 @@ async def test_same_epoch_new_commitment_replaces_job() -> None:
     assert first is not None and (first.cancelled() or first.done())
     assert svc.jobs[(ALICE.ss58_address, batch.epoch)].batch.h_seed == "1" * 64
     svc.jobs[(ALICE.ss58_address, batch.epoch)].task.cancel()  # type: ignore[union-attr]
+
+
+class _NeverAuditor:
+    async def audit(self, task, query, *, window_s, sleep, clock):
+        await asyncio.Event().wait()  # runs until cancelled
+
+
+def _task(url: str = "http://gw/e/x/v1", budget: int = CFG.budget_b) -> AuditTask:
+    return AuditTask(
+        token="t" * 20,
+        endpoint_url=url,
+        claimed_model=CFG.claimed_model,
+        budget_b=budget,
+        max_tokens=CFG.max_tokens,
+    )
+
+
+def _svc(ft: FakeTime) -> MinerService:
+    return MinerService(
+        BOB.ss58_address,
+        _NeverAuditor(),
+        lambda t: None,  # type: ignore[arg-type,return-value]
+        endpoint_ok=GW_ONLY,
+        wall_clock=ft,
+    )
+
+
+async def test_batches_over_the_limits_are_rejected() -> None:
+    from litmus.miner.server import Rejected
+
+    ft = FakeTime()
+    svc = _svc(ft)
+    ok = AuditBatch(epoch=1, h_seed="0" * 64, deadline_unix=ft.t + 600, tasks=(_task(),))
+    bad = [
+        ok.model_copy(update={"tasks": tuple(_task() for _ in range(CFG.k_decoys + 4))}),
+        ok.model_copy(update={"tasks": (_task(budget=CFG.budget_b + 1),)}),
+        ok.model_copy(update={"deadline_unix": ft.t + 10 * CFG.audit_deadline_s}),
+        ok.model_copy(update={"deadline_unix": ft.t - 1}),
+        ok.model_copy(update={"tasks": (_task(url="http://169.254.169.254/latest"),)}),
+    ]
+    for b in bad:
+        with pytest.raises(Rejected):
+            svc.accept(ALICE.ss58_address, b)
+    assert not svc.jobs
+    assert svc.accept(ALICE.ss58_address, ok) is True
+    for job in svc.jobs.values():
+        job.task.cancel()  # type: ignore[union-attr]
+
+
+async def test_new_epoch_cancels_old_job_and_old_results_are_evicted() -> None:
+    ft = FakeTime()
+    svc = _svc(ft)
+    v = ALICE.ss58_address
+    for e in range(1, 7):
+        b = AuditBatch(epoch=e, h_seed="0" * 64, deadline_unix=ft.t + 600, tasks=(_task(),))
+        assert svc.accept(v, b)
+        await asyncio.sleep(0)
+    for _ in range(10):  # let cancellations propagate through wait_for/gather
+        await asyncio.sleep(0)
+    live = [k for k, j in svc.jobs.items() if j.task is not None and not j.task.done()]
+    assert live == [(v, 6)]  # one live job per validator
+    assert sorted(e for _, e in svc.jobs) == [4, 5, 6]  # keep_epochs = 3
+    ft.t += 601  # past the deadline: the poll cancels the job and returns partial results
+    res = svc.result(v, 6)
+    assert res is not None and res.verdicts == ()
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert svc.jobs[(v, 6)].task.done()  # type: ignore[union-attr]
+
+
+async def test_body_cap_and_unregistered_caller_rejected_before_verification() -> None:
+    ft = FakeTime()
+    authn = RequestAuthenticator(BOB.ss58_address, POLICY)
+    app = create_miner_app(
+        _svc(ft), fastapi_authenticator(authn), lambda *a: {}, max_body_bytes=1000
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://miner"
+    ) as c:
+        big = b"x" * 2000
+        h = sign_request(
+            signer(ALICE), method="POST", path="/audit", body=big, receiver_ss58=BOB.ss58_address
+        )
+        assert (await c.post("/audit", content=big, headers=h)).status_code == 413
+
+        async def chunks():  # no Content-Length (chunked)
+            yield b"{}"
+
+        assert (await c.post("/audit", content=chunks(), headers=h)).status_code == 411
+        stranger = KP.create_from_uri("//Ferdie")
+        h = sign_request(
+            signer(stranger),
+            method="POST",
+            path="/audit",
+            body=b"{}",
+            receiver_ss58=BOB.ss58_address,
+        )
+        r = await c.post("/audit", content=b"{}", headers=h)
+        assert r.status_code == 403
+        nonces = authn.nonces
+        assert not getattr(nonces, "_seen", None) and not getattr(nonces, "_entries", None)

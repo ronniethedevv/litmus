@@ -23,21 +23,21 @@ services:
     depends_on: [honest_a, honest_b, honest_c, naive, lazy]
   honest_a:
     <<: *miner
-    command: litmus.apps.miner --signer //HonestA --engine fake --validators //Alice --seed 1
+    command: litmus.apps.miner --signer //HonestA --engine fake --validators //Alice --gateway-hosts validator --seed 1
   honest_b:
     <<: *miner
-    command: litmus.apps.miner --signer //HonestB --engine fake --validators //Alice --seed 2
+    command: litmus.apps.miner --signer //HonestB --engine fake --validators //Alice --gateway-hosts validator --seed 2
   honest_c:
     <<: *miner
-    command: litmus.apps.miner --signer //HonestC --engine fake --validators //Alice --seed 3
+    command: litmus.apps.miner --signer //HonestC --engine fake --validators //Alice --gateway-hosts validator --seed 3
   naive:
     <<: *miner
     command: >
-      litmus.apps.miner --signer //NaiveRepeat --engine fake --validators //Alice
+      litmus.apps.miner --signer //NaiveRepeat --engine fake --validators //Alice --gateway-hosts validator
       --strategy naive_repeat --seed 4
   lazy:
     <<: *miner
-    command: litmus.apps.miner --signer //Lazy --engine fake --validators //Alice --strategy lazy
+    command: litmus.apps.miner --signer //Lazy --engine fake --validators //Alice --gateway-hosts validator --strategy lazy
 
 volumes:
   validator-data:

@@ -56,14 +56,16 @@ class RequestAuthenticator:
         self_hotkey_ss58: str,
         policy: CallerPolicy,
         *,
-        max_age_s: float = 10.0,
-        allowed_skew_s: float = 2.0,
+        max_age_s: float = 60.0,
+        allowed_skew_s: float = 30.0,
     ) -> None:
+        """Freshness defaults tolerate real hosts' clock drift (Gate 2 M5); replays inside the
+        window are still blocked by the nonce store, kept for 2x max_age (>= 90 s)."""
         self.self_hotkey = self_hotkey_ss58
         self.policy = policy
         self.max_age = max_age_s
         self.skew = allowed_skew_s
-        self.nonces = bt.http_auth.InMemoryNonceStore(retention=max(60.0, 2 * max_age_s))
+        self.nonces = bt.http_auth.InMemoryNonceStore(retention=max(90.0, 2 * max_age_s))
 
     def update_policy(self, policy: CallerPolicy) -> None:
         self.policy = policy
@@ -98,7 +100,15 @@ class RequestAuthenticator:
         return caller
 
     async def verify_request(self, request: Request, *, require_validator: bool) -> Any:
-        """For FastAPI handlers: reads the raw body and the exact request target."""
+        """For FastAPI handlers: reads the raw body and the exact request target.
+
+        The claimed hotkey is checked against the policy first, so unregistered callers cost
+        no body read, signature check or nonce-store entry (Gate 2 M3); after verification the
+        policy is applied again to the authenticated hotkey."""
+        claimed = request.headers.get(bt.http_auth.HEADER_HOTKEY)
+        if claimed is None:
+            raise AuthFailure(401, "MalformedAuth")
+        self.policy.check(claimed, require_validator=require_validator)
         body = await request.body()
         target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         return self.verify(
