@@ -56,7 +56,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 3: Testnet (Dec 17–27)
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P3-T01 | Deploy scripts for the VPS: install, fetch models, create testnet wallets (owner, validator, 5 miners), print the funding instructions | Ronnie can follow `scripts/deploy/README.md` from a phone over SSH | todo |
+| P3-T01 | Deploy scripts for the VPS: install, fetch models, create testnet wallets (owner, validator, 5 miners), print the funding instructions | Ronnie can follow `scripts/deploy/README.md` from a phone over SSH | done |
 | P3-T02 | Register the subnet on testnet; record the **NetUID**; activate emissions if v11 needs a start call; set hyperparameters (tempo awareness, weights rate limit, commit-reveal if available) | NetUID in PROGRESS.md and README | todo |
 | P3-T03 | Register the validator and miners; publish the miner endpoints | Metagraph shows them all | todo |
 | P3-T04 | Run for at least **72 hours**. Export per-epoch scores, on-chain weights and incentive from the metagraph | results/testnet_* committed | todo |

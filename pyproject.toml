@@ -31,6 +31,7 @@ chain = ["bittensor>=11,<12"]
 llm = [
   "llama-cpp-python>=0.3",
   "huggingface_hub>=0.23",
+  "gguf>=0.10",  # the validator writes per-task LoRA files (D10)
 ]
 
 [tool.hatch.build.targets.wheel]

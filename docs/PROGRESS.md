@@ -71,6 +71,8 @@ Banks are random samples, so a rebuild gives statistically equivalent but not id
 | 2026-11-30 | Gate 2 review | done | Fresh-subagent review of Phase 2: 2 critical, 8 major, minors, 2 owner decisions (table below) |
 | 2026-11-30 | Gate 2 fixes | done | C1: epoch id = chain epoch start block, miner jobs keyed by h_seed, insert-only commitments, DB on a volume. C2/M7: chain writes checked (`success`, commitment read back and compared, inclusion block from `extrinsic_id`), randomness hash taken only once finalized, `weights_version` read from the subnet, empty weights skipped, chain calls off the event loop, `--netuid` required off-stub. M1: gateway serves `/epochs/latest`, `/epochs/{e}/commitment`, `/epochs/{e}/reveal`. M2/M3/M5/M6: miner rejects batches over K+M tasks, B, max_tokens or the deadline window, and endpoints outside the validator's host (axon IP; `--gateway-hosts` on the stub); one live job per validator, cancel at deadline, keep 3 epochs; POST needs Content-Length ≤ 256 KB; unregistered hotkey header rejected before signature work; max age 60 s / skew 30 s / nonce retention ≥ 90 s; metagraph policy refreshed every 300 s. M4/M8: transport reads ≤ 256 KB, sends and polls run concurrently, sends retried with fresh signatures, ack must cover every task; per-epoch try/except. Minors: departed hotkeys dropped from the EMA table; image runs as uid 10001; only llama-cpp-python==0.3.38 comes from the wheel index (no dependency confusion); freshness tests with real clocks. Sybil re-run to 15 seeds (per-hotkey difference: skill +0.016 [−0.009, +0.041], weight +1.0 pt [−1.9, +4.0]); sim write-up rewritten from the 0.35 aggregate. 142 tests |
 | 2026-11-30 | Gate 2 | approved; merged | Phase 2 merged into main; work branch restarted from main. Recommendations on the 4 owner questions sent to Ronnie, awaiting his answers |
+| 2026-11-30 | D26, D27 | done | Owner-hotkey fallback weights and signed /health implemented (decisions table); compose re-run passes (results/2026-11-30_compose_smoke.log: 5 miners found via signed health, all weight to the owner because every fake-engine skill was negative) |
+| 2026-11-30 | P3-T01 | done | `scripts/deploy/`: `install.sh` (apt packages, NTP, uv with a PyPI fallback when the GitHub installer is blocked, .venv with chain+llm extras, llama-cpp-python 0.3.38 alone from the wheel index, models), `wallets.sh` (one encrypted testnet coldkey + 7 hotkeys, re-run safe, password saved to ~/.litmus/coldkey.pw mode 600 and verified to unlock the coldkey; wrong or empty passwords rejected; prints addresses and the Discord funding message with the live create cost), `preflight.py` (software, models, CPU/RAM/disk, NTP, wallet, password file, testnet reachability, clock vs chain, balance vs create cost), `README.md` (phone-first runbook). Tested in a fresh ubuntu:24.04 container: install (without models) and wallet creation, re-run, wrong/empty/right password, preflight. Not testable here: real `timedatectl` (no systemd in the container), the GitHub uv installer (blocked; fallback used). `gguf` added to the llm extra |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
@@ -207,17 +209,7 @@ Checked and sound: btauth/1 binding (method, path, body hash, nonce, receiver), 
 Order matters: test TAO can take days, and it needs a wallet address, which needs a machine with btcli. Wallets live on the VPS only (docs/03), so **rent the VPS early**.
 
 - [ ] **1. Rent a CPU VPS now (not Dec 15).** Ubuntu 24.04, x86-64, **8 dedicated vCPU** (not shared/burstable), 16 GB RAM, 40 GB disk, public IPv4. Dedicated cores matter: the decoy budget is sized from measured CPU throughput (results/2026-11-30_bench_cpu_*.json, measured on 4 vCPU).
-- [ ] **2. On the VPS, install and create the owner wallet** (testnet only; never reuse a mainnet key):
-  ```bash
-  sudo apt-get update && sudo apt-get install -y git curl
-  curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env
-  git clone https://github.com/ronniethedevv/litmus.git && cd litmus
-  bash scripts/setup_cloud.sh && source .venv/bin/activate
-  uv pip install -e '.[chain]'
-  btcli wallet create -w litmus-owner -H default
-  btcli wallet show -w litmus-owner -n test
-  ```
-  Write the mnemonic down offline. Copy the coldkey address (starts with 5…) from `wallet show`.
+- [ ] **2. On the VPS, follow `scripts/deploy/README.md`** (P3-T01): clone, `bash scripts/deploy/install.sh`, then `bash scripts/deploy/wallets.sh` (testnet only; never reuse a mainnet key). It creates one encrypted coldkey `litmus-owner` with hotkeys default (owner), validator, miner1–5, saves the coldkey password to `~/.litmus/coldkey.pw` (mode 600, needed for unattended commitments) and prints the coldkey address plus a Discord message. Write the coldkey mnemonic on paper.
 - [ ] **3. Request test TAO on the Bittensor Discord** (testnet faucet / help channel; btcli v11 has no faucet command). Ask for **10 test TAO** to the coldkey address. Why 10: subnet creation was τ1.0 on 2026-11-30 (`btcli subnets create-cost -n test`) and doubles after each new subnet before decaying; hotkey registration was τ0.0005 on netuid 1; the validator also needs stake for a permit.
 - [ ] **4. Check costs** when the TAO arrives, and paste me the output:
   ```bash
