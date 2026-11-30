@@ -88,7 +88,7 @@ def test_every_variant_answers_chat_and_completions_identically_shaped() -> None
 def test_routes_per_variant() -> None:
     client, eng = _client()
     expected = {
-        Variant.HONEST: ("honest", False),
+        Variant.HONEST: ("honest", True),  # all-zero adapter
         Variant.PERTURBED: ("honest", True),
         Variant.QUANTIZED: ("quantmix", True),
         Variant.OTHER_FAMILY: ("other", True),
@@ -98,6 +98,7 @@ def test_routes_per_variant() -> None:
         client.post(f"/decoy/{TOKENS[v]}/v1/chat/completions", json=CHAT)
         (route,) = eng.calls
         assert route.base == base and (route.lora is not None) == has_lora
+        assert route.is_honest == (v is Variant.HONEST)
 
 
 def test_substitutes_answer_differently_from_honest() -> None:
@@ -116,7 +117,7 @@ def test_mixed_routes_about_p_and_is_reproducible() -> None:
     e = _entry(Variant.MIXED, TOKENS[Variant.MIXED])
     rng = task_rng(e)
     routes = [route_for(e, rng, lora_rank=8, lora_b_std=0.01) for _ in range(2000)]
-    share = sum(r.base == "quantmix" for r in routes) / len(routes)
+    share = sum(not r.is_honest for r in routes) / len(routes)
     assert abs(share - 0.3) < 0.04
     rng2 = task_rng(e)
     assert routes[:50] == [route_for(e, rng2, lora_rank=8, lora_b_std=0.01) for _ in range(50)]
@@ -146,8 +147,6 @@ def test_load_epoch_rejections() -> None:
     farm = DecoyFarm(eng, claimed_model=CLAIMED, max_tokens_cap=32, lora_rank=8, lora_b_std=0.01)
     with pytest.raises(ValueError, match="other-family"):
         farm.load_epoch(_schedule([_entry(Variant.OTHER_FAMILY, TOKENS[Variant.OTHER_FAMILY])]))
-    with pytest.raises(ValueError, match="unsupported"):  # evader lands in P1-T04
-        farm.load_epoch(_schedule([_entry(Variant.EVADER, "evader" + "x" * 20)]))
     real = ScheduleEntry(token="real" + "x" * 20, miner_hotkey="m1", real_endpoint=True)
     farm.load_epoch(_schedule([real, _entry(Variant.HONEST, TOKENS[Variant.HONEST])]))
     assert farm.tokens() == {TOKENS[Variant.HONEST]}  # real endpoints are not served here

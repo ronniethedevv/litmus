@@ -12,6 +12,8 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -27,6 +29,11 @@ class Route:
 
     base: Base
     lora: LoraSpec | None = None
+
+    @property
+    def is_honest(self) -> bool:
+        """No adapter, or the all-zero adapter (b_std 0: mathematically the base model)."""
+        return self.base == "honest" and (self.lora is None or self.lora.b_std == 0.0)
 
 
 @dataclass(frozen=True)
@@ -57,8 +64,10 @@ class FakeEngine:
     Different routes give different text for the same input, so variant routing is testable.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, sec_per_token: Callable[[Route], float] | None = None) -> None:
+        """``sec_per_token`` optionally simulates generation time per completion token."""
         self.calls: list[Route] = []
+        self._sec_per_token = sec_per_token
 
     def complete(
         self,
@@ -78,6 +87,8 @@ class FakeEngine:
         digest = hashlib.sha256(key.encode()).hexdigest()
         words = [digest[i : i + 4] for i in range(0, 64, 4)]
         n = min(max_tokens, len(words))
+        if self._sec_per_token is not None:
+            time.sleep(self._sec_per_token(route) * n)
         return Completion(
             text=" ".join(words[:n]),
             prompt_tokens=max(1, len(text_in.split())),

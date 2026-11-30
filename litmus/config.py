@@ -81,6 +81,9 @@ class LitmusConfig(BaseSettings):
         "other_family": 0.10,
     }
     other_family_enabled: bool = True
+    benchmark_hashes_path: str | None = None  # one SHA-256 per line (D5; built later)
+    latency_window: int = Field(200, ge=1)  # honest samples kept for masking
+    latency_calibration_requests: int = Field(4, ge=1)  # honest warm-up per epoch load
     latency_masked_share: float = Field(0.5, ge=0.0, le=1.0)
     # Per-task secret LoRA (D10); b_std calibrated in the Phase 1 sim (None = not chosen).
     lora_rank: int = Field(8, ge=1)

@@ -28,7 +28,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | P1-T01 | `protocol/` models: AuditTask, AuditVerdict, EpochSchedule, Commitment | Round-trip JSON tests | done |
 | P1-T02 | `scoring/skill.py`: clip, logloss, own-share baseline (D2), raw skill, EMA of raw skill, weights ∝ max(0, EMA) (D3), all-zero fallback | Spec §5.3 worked example reproduced exactly (A 49.5 / B 27.6 / C 23.0 / D 0 / E 0); 100% branch coverage | done |
 | P1-T03 | Decoy server with per-epoch secret substitutes and variants honest / quantized / perturbed / other_family / mixed(p); seeded serving settings | Integration test: each variant answers OpenAI-style requests; substitutes differ every epoch | done |
-| P1-T04 | Evader (spec §2.3) and latency_masked variants | Tests: repeated prompt → honest; normal traffic → substitute; masked latency within ±15% of honest | todo |
+| P1-T04 | Evader (spec §2.3) and latency_masked variants | Tests: repeated prompt → honest; normal traffic → substitute; masked latency within ±15% of honest | done |
 | P1-T05 | Gateway: opaque per-miner tokens, budget with 429, response normalisation | Test: the same decoy gets different tokens for different miners; the 121st request returns 429 | todo |
 | P1-T06 | **Leak test:** an automated script that tries to classify the variant from fields constant by design: headers, IDs, `model`, system fingerprint, prompt-token usage, error bodies (D7) | Classifier is at chance (report the accuracy and CI in results/) | todo |
 | P1-T07 | Reference miner engine: Hamming-MMD MET, stealthy prompt pool and pacing, calibration fitted on a local sim | Offline: AUROC vs honest/substituted decoys reported in results/ (no target; report what we get) | todo |

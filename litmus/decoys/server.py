@@ -11,6 +11,7 @@ from __future__ import annotations
 import random
 import secrets
 import time
+from collections.abc import Callable, Collection
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -18,8 +19,17 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from litmus.decoys.engine import Engine
-from litmus.decoys.variants import SUPPORTED, route_for, task_rng
-from litmus.protocol import EpochSchedule, ScheduleEntry
+from litmus.decoys.evader import AuditDetector
+from litmus.decoys.latency import LatencyProfile
+from litmus.decoys.variants import SUPPORTED, honest_route, route_for, task_rng
+from litmus.protocol import EpochSchedule, ScheduleEntry, Variant
+
+CALIBRATION_PROMPTS = (
+    "Say hello.",
+    "Name a colour.",
+    "Write one sentence about the sea.",
+    "Count from one to five.",
+)
 
 SYSTEM_FINGERPRINT = "fp_0a1b2c3d4e"
 
@@ -61,6 +71,15 @@ class DecoyFarm:
         lora_rank: int,
         lora_b_std: float,
         has_other_family: bool = False,
+        evader_repeat_r: int = 3,
+        evader_window_s: float = 600.0,
+        evader_burst_threshold: int = 4,
+        evader_burst_window_s: float = 60.0,
+        benchmark_hashes: Collection[str] = frozenset(),
+        latency_window: int = 200,
+        latency_calibration_requests: int = 4,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.engine = engine
         self.claimed_model = claimed_model
@@ -68,8 +87,23 @@ class DecoyFarm:
         self.lora_rank = lora_rank
         self.lora_b_std = lora_b_std
         self.has_other_family = has_other_family
+        self._evader_cfg = (
+            evader_repeat_r,
+            evader_window_s,
+            evader_burst_threshold,
+            evader_burst_window_s,
+        )
+        self._benchmark_hashes = frozenset(benchmark_hashes)
+        self._latency_window = latency_window
+        self._calib_n = latency_calibration_requests
+        self._clock = clock
+        self._sleep = sleep
         self._entries: dict[str, ScheduleEntry] = {}
         self._rngs: dict[str, random.Random] = {}
+        self._detectors: dict[str, AuditDetector] = {}
+        self.latency = LatencyProfile(window=latency_window)
+        self._pad_rng = random.Random(secrets.randbits(64))
+        self.unmaskable = 0  # masked responses whose substitute was slower than the target
 
     def load_epoch(self, schedule: EpochSchedule) -> None:
         entries = {e.token: e for e in schedule.entries if not e.real_endpoint}
@@ -80,6 +114,35 @@ class DecoyFarm:
                 raise ValueError("other_family decoy scheduled but no other-family model loaded")
         self._entries = entries
         self._rngs = {t: task_rng(e) for t, e in entries.items()}
+        r, w, bt, bw = self._evader_cfg
+        self._detectors = {
+            t: AuditDetector(r, w, bt, bw, self._benchmark_hashes)
+            for t, e in entries.items()
+            if e.variant is Variant.EVADER
+        }
+        self.latency = LatencyProfile(window=self._latency_window)
+        self._calibrate()
+
+    def _calibrate(self) -> None:
+        """Warm up the honest latency profile for this epoch's serving settings."""
+        for i in range(self._calib_n):
+            self._timed(
+                honest_route(self.lora_rank),
+                messages=[{"role": "user", "content": CALIBRATION_PROMPTS[i % 4]}],
+                prompt=None,
+                max_tokens=self.max_tokens_cap,
+                temperature=1.0,
+                top_p=1.0,
+                seed=secrets.randbits(31),
+            )
+
+    def _timed(self, route: Any, **kw: Any) -> tuple[Any, float]:
+        t0 = self._clock()
+        c = self.engine.complete(route, **kw)
+        dt = self._clock() - t0
+        if route.is_honest:
+            self.latency.add(c.prompt_tokens, c.completion_tokens, dt)
+        return c, dt
 
     def tokens(self) -> frozenset[str]:
         return frozenset(self._entries)
@@ -97,12 +160,25 @@ class DecoyFarm:
             raise KeyError(token)
         max_tokens = min(req.max_tokens or self.max_tokens_cap, self.max_tokens_cap)
         base_seed = req.seed if req.seed is not None else secrets.randbits(31)
+        audit_like = False
+        detector = self._detectors.get(token)
+        if detector is not None:
+            text = (
+                prompt
+                if prompt is not None
+                else "\n".join(f"{m['role']}:{m['content']}" for m in messages or [])
+            )
+            audit_like = detector.observe(text, n=req.n, now=self._clock())
         out = []
         for i in range(req.n):
             route = route_for(
-                entry, self._rngs[token], lora_rank=self.lora_rank, lora_b_std=self.lora_b_std
+                entry,
+                self._rngs[token],
+                lora_rank=self.lora_rank,
+                lora_b_std=self.lora_b_std,
+                audit_like=audit_like,
             )
-            c = self.engine.complete(
+            c, dt = self._timed(
                 route,
                 messages=messages,
                 prompt=prompt,
@@ -111,6 +187,12 @@ class DecoyFarm:
                 top_p=req.top_p,
                 seed=base_seed + i,
             )
+            if entry.latency_masked:
+                target = self.latency.target(c.prompt_tokens, c.completion_tokens, self._pad_rng)
+                if target > dt:
+                    self._sleep(target - dt)  # outside the engine lock
+                else:
+                    self.unmaskable += 1
             out.append((c.text, c.prompt_tokens, c.completion_tokens, c.finish_reason))
         return out
 

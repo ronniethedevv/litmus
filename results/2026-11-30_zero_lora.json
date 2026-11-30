@@ -1,0 +1,13 @@
+{
+  "date": "2026-11-30",
+  "n_prompts": 12,
+  "max_tokens": 32,
+  "decoding": "greedy",
+  "zero_lora_vs_none_prompts_differ": 0,
+  "random_lora_vs_none_prompts_differ": 6,
+  "mean_latency_s": {
+    "none": 1.0240589685833659,
+    "zero_lora": 1.0352950234167035,
+    "random_lora": 1.0084527559166645
+  }
+}

@@ -1,0 +1,197 @@
+import random
+import statistics
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from litmus.config import LitmusConfig
+from litmus.decoys.engine import FakeEngine
+from litmus.decoys.evader import AuditDetector, normalise_prompt, prompt_hash
+from litmus.decoys.latency import LatencyProfile
+from litmus.decoys.server import DecoyFarm, create_decoy_app
+from litmus.protocol import EpochSchedule, ScheduleEntry, Variant
+
+CFG = LitmusConfig(_env_file=None)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def _det(**kw: object) -> AuditDetector:
+    base: dict[str, object] = {
+        "repeat_r": CFG.evader_repeat_r,
+        "window_s": CFG.evader_window_s,
+        "burst_threshold": CFG.evader_burst_threshold(),
+        "burst_window_s": CFG.evader_burst_window_s,
+    }
+    return AuditDetector(**{**base, **kw})  # type: ignore[arg-type]
+
+
+def test_repeat_trigger_and_window_expiry() -> None:
+    d = _det()
+    t = 0.0
+    flags = []
+    for _ in range(5):
+        t += 30.0  # paced, no burst
+        flags.append(d.observe("What is 2+2?", n=1, now=t))
+    assert flags == [False, False, False, True, True]  # R = 3: 4th occurrence on
+    # whitespace and case don't evade the repeat check
+    assert d.observe("  what IS 2+2? ", n=1, now=t + 30)
+    # after W seconds the history expires
+    assert not d.observe("What is 2+2?", n=1, now=t + 30 + CFG.evader_window_s + 1)
+
+
+def test_n_benchmark_and_burst_triggers() -> None:
+    bench = {prompt_hash("Natalia sold clips to 48 of her friends.")}
+    d = _det(benchmark_hashes=bench)
+    assert d.observe("fresh prompt one", n=2, now=0.0)
+    assert d.observe("natalia SOLD clips to 48 of her friends.", n=1, now=30.0)
+    d2 = _det()
+    flags = [d2.observe(f"distinct prompt {i}", n=1, now=100.0 + i) for i in range(6)]
+    thr = CFG.evader_burst_threshold()
+    assert flags == [i + 1 > thr for i in range(6)]
+    assert normalise_prompt(" A\n\tB ") == "a b"
+
+
+def test_normal_paced_distinct_traffic_is_not_audit_like() -> None:
+    d = _det()
+    assert not any(d.observe(f"question number {i}", n=1, now=40.0 * i) for i in range(30))
+
+
+def _farm(engine: FakeEngine, clock: Clock, **kw: object) -> tuple[DecoyFarm, str]:
+    tok = "evader" + "e" * 20
+    farm = DecoyFarm(
+        engine,
+        claimed_model="m",
+        max_tokens_cap=8,
+        lora_rank=8,
+        lora_b_std=0.01,
+        evader_burst_threshold=CFG.evader_burst_threshold(),
+        clock=clock,
+        **kw,
+    )  # type: ignore[arg-type]
+    entries = [ScheduleEntry(token=tok, miner_hotkey="m1", variant=Variant.EVADER, lora_seed=5)]
+    farm.load_epoch(
+        EpochSchedule(
+            epoch=1,
+            randomness_block=1,
+            randomness_block_hash="0x",
+            pi=0.6,
+            audited_miners=("m1",),
+            honest_flash_attn=False,
+            entries=tuple(entries),
+        )
+    )
+    return farm, tok
+
+
+def test_evader_serves_honest_to_audits_and_substitute_to_normal_traffic() -> None:
+    eng, clock = FakeEngine(), Clock()
+    farm, tok = _farm(eng, clock)
+    client = TestClient(create_decoy_app(farm))
+
+    def ask(content: str, n: int = 1) -> list:  # type: ignore[type-arg]
+        eng.calls.clear()
+        clock.t += 30.0
+        r = client.post(
+            f"/decoy/{tok}/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": content}], "n": n},
+        )
+        assert r.status_code == 200
+        return list(eng.calls)
+
+    # normal traffic -> substitute (quant mix + task LoRA)
+    for i in range(5):
+        (route,) = ask(f"normal question {i}")
+        assert route.base == "quantmix" and route.lora is not None
+    # repeated prompt -> honest from the 4th occurrence
+    routes = [ask("same prompt")[0] for _ in range(5)]
+    assert [r.is_honest for r in routes] == [False] * 3 + [True] * 2
+    # n > 1 -> every choice honest
+    assert all(r.is_honest for r in ask("another fresh one", n=3))
+
+
+def test_latency_profile_fit_and_fallback() -> None:
+    p = LatencyProfile(window=50)
+    with pytest.raises(ValueError):
+        p.predict(1, 1)
+    for ct in (4, 8, 16):
+        p.add(10, ct, 0.01 * ct)
+    assert p.predict(10, 8) == pytest.approx(0.01 * 9 * 8 / 9, rel=0.2)  # ratio fallback
+    for ct in range(1, 40):
+        p.add(10, ct, 0.05 + 0.01 * ct)
+    assert len(p) == 42
+    assert p.predict(10, 20) == pytest.approx(0.05 + 0.2, rel=0.1)  # least squares
+    t = p.target(10, 20, random.Random(0))
+    assert 0.0 < t < 1.0
+
+
+def test_latency_window_is_bounded() -> None:
+    p = LatencyProfile(window=5)
+    for i in range(20):
+        p.add(1, i, 0.1)
+    assert len(p) == 5
+
+
+def _timed_mean(client: TestClient, tok: str, n: int) -> float:
+    ts = []
+    for i in range(n):
+        t0 = time.perf_counter()
+        r = client.post(
+            f"/decoy/{tok}/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": f"q{i}"}], "max_tokens": 8},
+        )
+        assert r.status_code == 200
+        ts.append(time.perf_counter() - t0)
+    return statistics.mean(ts)
+
+
+def test_masked_latency_within_15_percent_of_honest() -> None:
+    # Honest generation is twice as slow per token as the substitute.
+    eng = FakeEngine(sec_per_token=lambda r: 0.004 if r.is_honest else 0.002)
+    toks = {"honest": "h" * 20, "masked": "m" * 20, "unmasked": "u" * 20}
+    farm = DecoyFarm(
+        eng,
+        claimed_model="m",
+        max_tokens_cap=8,
+        lora_rank=8,
+        lora_b_std=0.01,
+        latency_calibration_requests=8,
+    )
+    entries = [
+        ScheduleEntry(token=toks["honest"], miner_hotkey="m1", variant=Variant.HONEST),
+        ScheduleEntry(
+            token=toks["masked"],
+            miner_hotkey="m1",
+            variant=Variant.PERTURBED,
+            lora_seed=1,
+            latency_masked=True,
+        ),
+        ScheduleEntry(
+            token=toks["unmasked"], miner_hotkey="m1", variant=Variant.PERTURBED, lora_seed=2
+        ),
+    ]
+    farm.load_epoch(
+        EpochSchedule(
+            epoch=1,
+            randomness_block=1,
+            randomness_block_hash="0x",
+            pi=0.6,
+            audited_miners=("m1",),
+            honest_flash_attn=False,
+            entries=tuple(entries),
+        )
+    )
+    client = TestClient(create_decoy_app(farm))
+    honest = _timed_mean(client, toks["honest"], 25)
+    masked = _timed_mean(client, toks["masked"], 25)
+    unmasked = _timed_mean(client, toks["unmasked"], 25)
+    assert abs(masked - honest) / honest <= 0.15, (honest, masked)
+    assert abs(unmasked - honest) / honest > 0.15, (honest, unmasked)  # the tell is real
+    assert farm.unmaskable == 0
