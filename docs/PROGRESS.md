@@ -1,14 +1,14 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 1 (Gate 0 approved 2026-11-30). P1-T01–T06 and T08 done; **T07 and T09 in progress**; T10 todo.
+Phase 1 tasks all done (P1-T01–T10); Gate 1 review next.
 
 ## Handover (read this first if you are picking the project up cold)
 *Last updated 2026-11-30. Keep this section current whenever work stops mid-task.*
 
 **Where we are**
 - P1-T07: done (D19: log-likelihood permutation test, m = 32; calibration shipped).
-- P1-T09 (simulator): code done and tested on a synthetic world (`litmus/sim/run.py`, `scripts/run_sim.py`). Outstanding:
+- P1-T09: done (results/2026-11-30_sim_README.md). Old to-do list kept for reference:
   1. the official 50-epoch run on the real-model world: `python scripts/run_sim.py --world bank --epochs 50 --seed 1 --tag main`
   2. extra seeds, so no single seed carries the result
   3. the sybil scenario (§6 row 4)
@@ -16,7 +16,7 @@ Phase 1 (Gate 0 approved 2026-11-30). P1-T01–T06 and T08 done; **T07 and T09 i
   5. verify every ROADMAP acceptance item against the output files
   Results are SIMULATED and must be labelled so.
 - P1-T10: done, including the D20 binding of miner set and config. `litmus/validator/assign.py` already derives schedules from HMAC(seed, block hash) (D11). T10 adds the Commitment/Reveal flow (`litmus/protocol` has the models) and the miners' verification script.
-- Then Gate 1: fresh reviewer subagent against §6, a summary for Ronnie, wait for approval.
+- **Next: Gate 1.** Fresh reviewer subagent against §6 (include: naive_repeat's residual weight and the evader share, the untested sybil collusion, the missing benchmark list), then a summary for Ronnie and wait for approval. On approval: PR + merge into main (working agreement).
 
 **Large local artefacts NOT in git (rebuild in a new environment; about 4–5 h on 4 vCPU)**
 1. `bash scripts/setup_cloud.sh`, then `uv pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --index-strategy unsafe-best-match`, and `uv pip install gguf`
@@ -61,6 +61,7 @@ Banks are random samples, so a rebuild gives statistically equivalent but not id
 | 2026-11-30 | P1-T08 | done | `litmus/sim/env.py`: simulated endpoints answer with per-sample (log-likelihood, log-rank) scores drawn from scored real-model banks (`BankWorld`) or Gaussians (`SyntheticWorld`, tests). Decoy routing reuses production logic (real `AuditDetector` for evader, per-request mixed coin, D15 ladder by lora_seed), budget enforced like the gateway, latency from the measured honest profile and substitute ratio (results/2026-11-30_latency_mask.json). `litmus/miner/adversarial`: RutAuditor (reference, D18), Lazy, RandomMiner, Copier (peer vector by position), NaiveRepeat (one prompt, burst; trips the evader), TimingOnly (faster than own median = substituted). Tests: all run within budget; honest separates substitutes; naive_repeat gets honest answers from evaders after the 3rd repeat and scores them lower than the stealthy auditor; timing_only works unmasked and loses its signal when masked; copier copies. A real-bank run test activates when banks_full is scored |
 | 2026-11-30 | P1-T10 | done | `validator/commit.py` (EpochSecret, make_commitment, make_reveal), `validator/verify.py` (h_seed, miners, block_hash and full re-derivation checks; own-skill recomputation), `scripts/verify_schedule.py` (miner CLI, exit 0 only if all pass). Tests: an honest reveal passes all checks; relabelling one honest decoy fails derivation; a wrong seed fails h_seed; a block hash different from the chain fails; adding a hotkey after the randomness fails the miners check; own skill matches the scoring code. Open: approval for committing the miner set and config (Open questions) |
 | 2026-11-30 | P1-T07 | done | Shipped reference method per D19: `LoglikAuditor` (mean-log-likelihood permutation test, m = 32, 1 sample/prompt, B = 30) with `litmus/miner/engines/calibration_default.json` (a = −2.013, b = 1.495; fitted on every audit of perm_loglik_B30_m32 in results/2026-11-30_rut_eval.json, weighted to the spec mix; provenance inside the file). Held-out expected skill 0.32 nats/task, spec AUROC 0.904. RUT and MMD stay as second engines. D20: the commitment now requires `miners_hash` and `config_hash` (`LitmusConfig.mechanism_hash()`, deployment fields excluded); verification checks both |
+| 2026-11-30 | P1-T09 | done | Simulator on the real-model bank world, 5 seeds + 5 sybil seeds; write-up with every number in results/2026-11-30_sim_README.md. Honest skill +0.21 (5/5 seeds above naive_repeat); lazy/random/copier/timing_only 0 weight in every seed; masked-decoy log loss honest 0.288 < naive 0.704 < timing 1.942; evader served honest to naive_repeat 90% vs 0% for the honest miner. Found and fixed a sim artifact first: 2 samples per prompt can't simulate 30 repeats of one prompt (made naive_repeat look much worse), so repeat-prompt deep banks were added (`build_repeat_banks.py`). Findings: naive_repeat keeps about 11% weight (evader share 0.20 sets its penalty); sybil per-hotkey skill equal within noise, median weight ratio 3.28. Not yet: sybil collusion sim; benchmark-prompt list (backlog) |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
@@ -184,6 +185,7 @@ Order matters: test TAO can take days, and it needs a wallet address, which need
 - `other_family` substitute (D1) is built from a public file, so a miner could fingerprint it directly. Keep it optional, serve it with a secret perturbation too, or drop it? Decide after the Phase 1 sim.
 
 ## Backlog (not now)
+- Simulate sybil collusion (a pair pooling samples across hotkeys) to show D10 blocks super-linear gains.
 - Build the evader benchmark-prompt hash list (D5 sources) and check it in the P1-T09 sim (`benchmark_hashes_path`); the detector supports it already.
 - Re-measure latency masking on the VPS with more requests per condition.
 - Hosting decoys at varied addresses (production indistinguishability)
