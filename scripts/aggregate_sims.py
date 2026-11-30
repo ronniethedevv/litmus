@@ -108,9 +108,20 @@ def main() -> None:
         / max(r["miners"]["solo"]["mean_weight_last_20"], 1e-9)
         for r in syb
     ]
+    op_w = [
+        statistics.mean(r["miners"][k]["mean_weight_last_20"] for k in ("op_1", "op_2", "op_3"))
+        for r in syb
+    ]
+    solo_w = [r["miners"]["solo"]["mean_weight_last_20"] for r in syb]
     out["sybil"] = {
         "operator_per_hotkey_skill": ci(op),
         "solo_skill": ci(solo),
+        "operator_minus_solo_skill": ci([x - y for x, y in zip(op, solo, strict=True)]),
+        "operator_per_hotkey_weight": ci(op_w),
+        "solo_weight": ci(solo_w),
+        "operator_minus_solo_weight_per_hotkey": ci(
+            [x - y for x, y in zip(op_w, solo_w, strict=True)]
+        ),
         "operator_total_over_solo_weight": {"median": statistics.median(ratio), "per_seed": ratio},
         "seeds": len(syb),
     }
