@@ -177,6 +177,7 @@ class EpochRunner:
         reveal = make_reveal(epoch, secret, sched, hotkeys, verdicts=list(got.values()))
         self.store.save_scores(scores)
         self.store.save_reveal(reveal, w)
+        self.store.save_epoch_scores(epoch, skills, scores, w)
         if self.dry_run:
             self.log("DRY RUN: would set weights " + json.dumps(w, sort_keys=True))
         else:

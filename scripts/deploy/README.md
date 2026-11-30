@@ -52,9 +52,65 @@ source .venv/bin/activate && python scripts/deploy/preflight.py
 ```
 Every line should say `OK`. `WARN` lines are fine to send me. Any `FAIL`: paste me the output.
 
-## What's next
-Once the TAO arrives, send me the preflight output. The next scripts (P3-T02/T03) create the
-subnet, register the validator and miners, open the ports and start the processes.
+## 6. Build the miners' reference data (while you wait for TAO)
+Each honest miner needs a reference cache made with the local model. This runs in the
+background for a few hours. You can log out.
+```bash
+bash scripts/deploy/services.sh caches
+```
+Check progress (it ends with `CACHES DONE`):
+```bash
+tail -n 5 ~/.litmus/caches.log
+```
+
+## 7. Create the subnet (needs the test TAO)
+Tell the scripts the VPS's public IP (`hostname -I` shows it; otherwise use the one in your
+provider's dashboard):
+```bash
+echo YOUR.PUBLIC.IP > ~/.litmus/public_ip
+```
+Preview first (nothing is sent), then do it for real:
+```bash
+source .venv/bin/activate && python scripts/deploy/chain_setup.py create --dry-run
+```
+```bash
+python scripts/deploy/chain_setup.py create
+```
+It prints the **NetUID**: send it to me. Then activate the subnet. If the chain says it's too
+early, it tells you how long to wait; run it again then:
+```bash
+python scripts/deploy/chain_setup.py start
+```
+
+## 8. Register the validator and miners
+```bash
+python scripts/deploy/chain_setup.py all --dry-run
+```
+```bash
+python scripts/deploy/chain_setup.py all
+```
+This registers 6 hotkeys, stakes 2 test TAO on the validator, publishes the 6 addresses and
+prints a table. Every row should have a uid and an address. Paste me the table.
+
+## 9. Start everything
+```bash
+bash scripts/deploy/services.sh install && bash scripts/deploy/services.sh start
+```
+```bash
+bash scripts/deploy/services.sh status
+```
+All lines should say `active`. The first audit round starts at the next epoch (up to 72 min).
+To look at the validator's log:
+```bash
+bash scripts/deploy/services.sh logs validator
+```
+The services restart themselves after a crash or a reboot.
+
+## 10. After 72 hours
+```bash
+python scripts/deploy/export_run.py
+```
+It writes the results files into `results/`. I'll send you the step to get them to GitHub then.
 
 ## If something goes wrong
 - `Permission denied` on sudo: your user needs sudo rights.

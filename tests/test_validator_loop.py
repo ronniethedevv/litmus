@@ -251,6 +251,9 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
         assert res.weights == {ALICE.ss58_address: 1.0}
     else:
         assert ALICE.ss58_address not in res.weights
+    hist = {hk: (sk, ema) for e, hk, sk, ema, _ in store.epoch_scores() if e == res.epoch}
+    for hk, s in res.skills.items():  # per-epoch history for the run export (P3-T04)
+        assert hist[hk] == (s, res.scores[hk])
     c = store.commitment(1)
     r = store.reveal(1)
     assert c is not None and r is not None

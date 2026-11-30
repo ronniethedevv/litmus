@@ -20,6 +20,9 @@ class Store:
             CREATE TABLE IF NOT EXISTS epochs (
                 epoch INTEGER PRIMARY KEY, commitment TEXT NOT NULL, reveal TEXT,
                 weights TEXT, created REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS epoch_scores (
+                epoch INTEGER NOT NULL, hotkey TEXT NOT NULL, skill REAL, ema REAL NOT NULL,
+                weight REAL NOT NULL, PRIMARY KEY (epoch, hotkey));
         """)
         self.db.commit()
 
@@ -56,6 +59,31 @@ class Store:
     def latest_epoch(self) -> int | None:
         row = self.db.execute("SELECT MAX(epoch) FROM epochs").fetchone()
         return int(row[0]) if row and row[0] is not None else None
+
+    def save_epoch_scores(
+        self,
+        epoch: int,
+        skills: dict[str, float],
+        scores: dict[str, float],
+        weights: dict[str, float],
+    ) -> None:
+        """Per-epoch history for the run export (P3-T04): raw skill (None if not audited),
+        EMA after the update, and the weight set."""
+        rows = [
+            (epoch, hk, skills.get(hk), ema, weights.get(hk, 0.0)) for hk, ema in scores.items()
+        ]
+        self.db.executemany("INSERT OR REPLACE INTO epoch_scores VALUES (?, ?, ?, ?, ?)", rows)
+        self.db.commit()
+
+    def epoch_scores(self) -> list[tuple[int, str, float | None, float, float]]:
+        return self.db.execute(
+            "SELECT epoch, hotkey, skill, ema, weight FROM epoch_scores ORDER BY epoch, hotkey"
+        ).fetchall()
+
+    def epochs(self) -> list[tuple[int, str, str | None, str | None, float]]:
+        return self.db.execute(
+            "SELECT epoch, commitment, reveal, weights, created FROM epochs ORDER BY epoch"
+        ).fetchall()
 
     def commitment(self, epoch: int) -> Commitment | None:
         row = self.db.execute("SELECT commitment FROM epochs WHERE epoch = ?", (epoch,)).fetchone()
