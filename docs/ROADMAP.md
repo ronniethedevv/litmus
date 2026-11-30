@@ -80,9 +80,9 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 5: Submission (Jan 4–10)
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P5-T01 | README: problem, how it works, quickstart, testnet NetUID, results, limitations, pre-existing-code disclosure (none expected) | Done | todo |
+| P5-T01 | README: problem, how it works, quickstart, testnet NetUID, results, limitations, pre-existing-code disclosure (none expected) | Done | draft (live numbers pending) |
 | P5-T02 | Demo video script (3–5 min): problem → decoy mechanism → live testnet → gamers earn zero → leaderboard → GTM | Script in docs/ | draft (live numbers pending) |
 | P5-T03 | Pitch / GTM summary (docs/PITCH.md, plus slides if time) | Every number links to results/ or a reference | draft (live numbers pending) |
-| P5-T04 | Final checklist run (docs/06) and the HackQuest form text | All boxes ticked | todo |
+| P5-T04 | Final checklist run (docs/06) and the HackQuest form text | All boxes ticked | draft (docs/SUBMISSION.md) |
 
 **Buffer: Jan 10–12.**

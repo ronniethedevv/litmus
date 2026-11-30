@@ -66,6 +66,20 @@ In 50-epoch simulations over 10 seeds, simulated endpoints answer with **real-mo
 - Decoys differ from real GPU-served endpoints in content and speed.
 - Memorising decoys across epochs is ruled out by design (fresh secret substitutes every epoch), not by simulation.
 
+## Live on testnet
+*Pending (Phase 3).* NetUID, run dates, live incentive by miner and the comparison with the
+prediction we committed before the run ([`results/2026-11-30_testnet_prediction.json`](results/2026-11-30_testnet_prediction.json))
+go here after the 72-hour run.
+
+## Docs
+| Read this | For |
+|---|---|
+| [`docs/MECHANISM.md`](docs/MECHANISM.md) | the incentive mechanism in five minutes, with the evidence |
+| [`docs/MINING.md`](docs/MINING.md) | running a miner, or writing your own auditor |
+| [`docs/PITCH.md`](docs/PITCH.md) | problem, customers, go-to-market |
+| [`docs/02_mechanism_spec.md`](docs/02_mechanism_spec.md) | the full specification and attack checklist |
+| [`scripts/deploy/README.md`](scripts/deploy/README.md) | running the whole subnet on one VPS |
+
 ## Repo map
 `litmus/` holds the core packages: protocol, scoring, decoys, gateway, miner, validator and sim. `litmus/chain/` is the only package that imports bittensor. `litmus/apps/` holds the validator and miner processes. `scripts/` has every script behind `results/`, and `docs/` has the spec, architecture, roadmap and progress log (decisions D1–D28).
 
