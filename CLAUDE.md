@@ -26,6 +26,7 @@ This is a **Track 1 ("Build a Subnet") entry** for the 2026 Bittensor Global Hac
 5. **Phase gates.** Finish the tasks of one phase, run the phase's acceptance checks, summarise the results, then **stop and ask Ronnie to approve** before starting the next phase.
 6. **Small, verifiable steps.** Work one task ID at a time. Every task ends with passing tests (`pytest -q`) and lint (`ruff check .`).
 7. **Keep the chain out of the core.** The decoys, scoring and simulator must run with no blockchain at all. Only the `litmus/chain/` package imports `bittensor`.
+8. **No AI attribution anywhere:** no Co-Authored-By trailers, no 'Generated with Claude Code' lines, no claude.ai session links in commits, PRs, code comments or docs.
 
 ## Environment facts
 - Ronnie works **phone-first in Claude Code cloud sessions**. Assume no local GPU and no always-on local machine. Long-running miner and validator processes for testnet go on a **CPU VPS**. You write the deploy scripts; Ronnie runs them.
