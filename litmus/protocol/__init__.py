@@ -14,6 +14,7 @@ from litmus.protocol.models import (
     canonical_json,
     compute_h_seed,
     miners_hash,
+    verdict_batch_hash,
 )
 
 __all__ = [
@@ -30,4 +31,5 @@ __all__ = [
     "canonical_json",
     "compute_h_seed",
     "miners_hash",
+    "verdict_batch_hash",
 ]

@@ -4,20 +4,26 @@ import sys
 from pathlib import Path
 
 from litmus.config import LitmusConfig
-from litmus.protocol import EpochSchedule, Reveal, Variant
+from litmus.protocol import AuditVerdict, EpochSchedule, Reveal, Variant, VerdictBatch
 from litmus.scoring import raw_skill
 from litmus.validator.assign import build_schedule
-from litmus.validator.commit import EpochSecret, make_commitment, make_reveal
-from litmus.validator.verify import own_skill, verify_reveal
+from litmus.validator.commit import (
+    EpochSecret,
+    make_commitment,
+    make_reveal,
+    randomness_block_for,
+)
+from litmus.validator.verify import own_skill, receipt_ok, verify_reveal
 
 CFG = LitmusConfig(_env_file=None, other_family_enabled=False)
 MINERS = [f"5Miner{i:02d}" for i in range(8)]
-BLOCK, BH = 1234, "0xchainhash1234"
+START, BH = 1231, "0xchainhash1234"
+BLOCK = randomness_block_for(START, CFG)
 SECRET = EpochSecret(seed=bytes(range(32)), salt=bytes(range(32, 64)))
 
 
 def _epoch():
-    c = make_commitment(3, SECRET, BLOCK, MINERS, CFG)
+    c = make_commitment(3, SECRET, START, MINERS, CFG)
     s = build_schedule(
         epoch=3,
         seed=SECRET.seed,
@@ -144,3 +150,36 @@ def test_config_hash_ignores_deployment_fields_only() -> None:
     assert a == LitmusConfig(_env_file=None, netuid=42, wallet_name="x").mechanism_hash()
     assert a != LitmusConfig(_env_file=None, budget_b=31).mechanism_hash()
     assert a != LitmusConfig(_env_file=None, t_min=0.8).mechanism_hash()
+
+
+def test_d24_randomness_rule_inclusion_and_receipts() -> None:
+    c, s, _ = _epoch()
+    assert c.randomness_block == START + CFG.commit_delta_blocks
+    m = s.audited_miners[0]
+    batch = VerdictBatch(
+        epoch=3,
+        miner_hotkey=m,
+        verdicts=tuple(
+            AuditVerdict(token=e.token, p_substituted=0.7, n_queries=30) for e in s.entries_for(m)
+        ),
+    )
+    r = make_reveal(3, SECRET, s, MINERS, verdicts=[batch])
+    ok = verify_reveal(
+        c,
+        r,
+        chain_block_hash=BH,
+        cfg=CFG,
+        epoch_start_block=START,
+        commit_inclusion_block=START + 1,
+    )
+    assert ok.ok and ok.checks["randomness_block_rule"] and ok.checks["committed_before_randomness"]
+    late = verify_reveal(c, r, chain_block_hash=BH, cfg=CFG, commit_inclusion_block=BLOCK + 5)
+    assert not late.checks["committed_before_randomness"]  # posted after the randomness existed
+    moved = c.model_copy(update={"randomness_block": BLOCK + 7})  # validator-chosen block
+    assert not verify_reveal(
+        moved, r, chain_block_hash=BH, cfg=CFG, epoch_start_block=START
+    ).checks["randomness_block_rule"]
+    assert receipt_ok(r, batch)
+    altered = batch.model_copy(update={"verdicts": batch.verdicts[1:]})  # one verdict dropped
+    assert not receipt_ok(r, altered)
+    assert not receipt_ok(make_reveal(3, SECRET, s, MINERS), batch)  # no receipt at all

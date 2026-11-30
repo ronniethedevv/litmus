@@ -180,6 +180,11 @@ def compute_h_seed(epoch: int, seed: bytes, salt: bytes) -> str:
     return hashlib.sha256(epoch.to_bytes(8, "big") + seed + salt).hexdigest()
 
 
+def verdict_batch_hash(batch: VerdictBatch) -> str:
+    """sha256 of the canonical JSON of a verdict batch (D24 receipts)."""
+    return hashlib.sha256(canonical_json(batch.model_dump(mode="json")).encode()).hexdigest()
+
+
 def miners_hash(miners: tuple[str, ...] | list[str]) -> str:
     """sha256 of the canonical JSON of the sorted responsive-miner set (P1-T10 proposal)."""
     return hashlib.sha256(canonical_json(sorted(set(miners))).encode()).hexdigest()
@@ -204,6 +209,9 @@ class Reveal(_Frozen):
     salt: Hex32
     schedule: EpochSchedule
     responsive_miners: tuple[str, ...] = ()  # the set the schedule was derived from
+    # D24: hotkey -> sha256 of the canonical verdict batch the validator scored, so a miner
+    # can prove its delivered verdicts were used (not dropped as "late").
+    verdict_hashes: dict[str, Hex32] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _epochs_match(self) -> Self:

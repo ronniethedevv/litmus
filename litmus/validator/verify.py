@@ -15,9 +15,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from litmus.config import LitmusConfig
-from litmus.protocol import Commitment, Reveal, miners_hash
+from litmus.protocol import Commitment, Reveal, VerdictBatch, miners_hash, verdict_batch_hash
 from litmus.scoring import probs_with_missing, raw_skill
 from litmus.validator.assign import build_schedule
+from litmus.validator.commit import randomness_block_for
 
 
 @dataclass
@@ -31,10 +32,26 @@ class VerifyReport:
 
 
 def verify_reveal(
-    commitment: Commitment, reveal: Reveal, *, chain_block_hash: str, cfg: LitmusConfig
+    commitment: Commitment,
+    reveal: Reveal,
+    *,
+    chain_block_hash: str,
+    cfg: LitmusConfig,
+    epoch_start_block: int | None = None,
+    commit_inclusion_block: int | None = None,
 ) -> VerifyReport:
+    """``epoch_start_block`` and ``commit_inclusion_block`` come from the chain (D24); when
+    given, the randomness-block rule and commit-before-randomness are checked too."""
     rep = VerifyReport()
     rep.checks["h_seed"] = reveal.matches(commitment)
+    if epoch_start_block is not None:
+        rep.checks["randomness_block_rule"] = commitment.randomness_block == randomness_block_for(
+            epoch_start_block, cfg
+        )
+    if commit_inclusion_block is not None:
+        rep.checks["committed_before_randomness"] = (
+            commit_inclusion_block < commitment.randomness_block
+        )
     rep.checks["miners"] = miners_hash(list(reveal.responsive_miners)) == commitment.miners_hash
     rep.checks["config"] = cfg.mechanism_hash() == commitment.config_hash
     if not rep.checks["config"]:
@@ -67,3 +84,8 @@ def own_skill(
     labels = [int(e.label or 0) for e in entries]
     probs = probs_with_missing(toks, verdicts, cfg.missing_p)
     return raw_skill(labels, probs, cfg.clip_lo, cfg.clip_hi)
+
+
+def receipt_ok(reveal: Reveal, my_batch: VerdictBatch) -> bool:
+    """D24: the validator scored exactly the verdict batch this miner delivered."""
+    return reveal.verdict_hashes.get(my_batch.miner_hotkey) == verdict_batch_hash(my_batch)
