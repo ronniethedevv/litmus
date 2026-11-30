@@ -30,16 +30,23 @@ class LitmusConfig(BaseSettings):
     claimed_model: str = "Qwen2.5-0.5B-Instruct-Q8_0"
     models_dir: str = "./models"
 
-    # --- Assignments (§3) --- provisional: K, N, B, max_tokens, deadline (D4)
-    k_decoys: int = Field(10, ge=1)
+    # --- Assignments (§3) --- budget set by D13 (Option A)
+    k_decoys: int = Field(8, ge=1)
     m_real_min: int = Field(0, ge=0)
     m_real_max: int = Field(3, ge=0)
-    n_miners: int = Field(5, ge=1)
+    n_max_audited: int = Field(5, ge=1)  # D12
     pi_min: float = Field(0.5, gt=0.0, lt=1.0)
     pi_max: float = Field(0.7, gt=0.0, lt=1.0)
-    budget_b: int = Field(120, ge=1)
-    max_tokens: int = Field(64, ge=1)
+    budget_b: int = Field(30, ge=1)
+    max_tokens: int = Field(32, ge=1)
     audit_deadline_s: int = Field(45 * 60, ge=60)
+
+    # --- Gateway (D9) ---
+    t_min: float = Field(0.7, ge=0.0)  # temperature floor; provisional
+    max_prompt_tokens: int | None = None  # Gate 0 M3; set in P1-T05
+
+    # --- Commitment (D11) ---
+    commit_delta_blocks: int = Field(3, ge=1)  # randomness block = b + delta; provisional
 
     # --- Scoring (§5) ---
     clip_lo: float = 0.02
@@ -75,12 +82,10 @@ class LitmusConfig(BaseSettings):
     }
     other_family_enabled: bool = True
     latency_masked_share: float = Field(0.5, ge=0.0, le=1.0)
-    # Set in P0-T05 (D1); None means "not chosen yet".
-    perturbation_scale: float | None = None
-    lora_rank: int | None = None
-    serving_n_threads: tuple[int, ...] | None = None
-    serving_n_batch: tuple[int, ...] | None = None
-    serving_n_ctx: tuple[int, ...] | None = None
+    # Per-task secret LoRA (D10); b_std calibrated in the Phase 1 sim (None = not chosen).
+    lora_rank: int = Field(8, ge=1)
+    lora_b_std: float | None = None
+    honest_flash_attn_toggle: bool = True  # D9
 
     # --- Product (§7) ---
     trust_min_percentile: float = Field(25.0, ge=0.0, le=100.0)

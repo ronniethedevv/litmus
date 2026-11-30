@@ -7,7 +7,7 @@ from litmus.config import LitmusConfig
 def test_defaults_match_spec_section_9() -> None:
     c = LitmusConfig(_env_file=None)
     assert c.claimed_model == "Qwen2.5-0.5B-Instruct-Q8_0"
-    assert (c.k_decoys, c.budget_b, c.max_tokens) == (10, 120, 64)
+    assert (c.k_decoys, c.budget_b, c.max_tokens) == (8, 30, 32)
     assert (c.pi_min, c.pi_max) == (0.5, 0.7)
     assert (c.clip_lo, c.clip_hi) == (0.02, 0.98)
     assert c.ema_alpha == 0.2
@@ -15,7 +15,10 @@ def test_defaults_match_spec_section_9() -> None:
     assert c.mixed_p == (0.1, 0.3, 0.5)
     assert c.audit_deadline_s == 45 * 60
     assert c.latency_masked_share == 0.5
-    assert c.n_miners == 5
+    assert c.n_max_audited == 5
+    assert c.t_min == 0.7
+    assert c.lora_rank == 8
+    assert c.honest_flash_attn_toggle is True
     assert (c.m_real_min, c.m_real_max) == (0, 3)
     assert c.missing_p == 0.5
     assert (c.evader_burst_floor, c.evader_burst_factor, c.evader_burst_window_s) == (4, 2.0, 60)
@@ -32,9 +35,10 @@ def test_defaults_match_spec_section_9() -> None:
 
 
 def test_burst_threshold_spec_formula() -> None:
-    # 2 * 120 req * 60 s / 2700 s = 5.33 -> 5; floor 4
-    assert LitmusConfig(_env_file=None).evader_burst_threshold() == 5
-    assert LitmusConfig(_env_file=None, budget_b=10).evader_burst_threshold() == 4
+    # D13: 2 * 30 req * 60 s / 2700 s = 1.33 -> floor 4
+    assert LitmusConfig(_env_file=None).evader_burst_threshold() == 4
+    # 2 * 120 * 60 / 2700 = 5.33 -> 5
+    assert LitmusConfig(_env_file=None, budget_b=120).evader_burst_threshold() == 5
 
 
 def test_other_family_disabled_moves_share_to_perturbed() -> None:

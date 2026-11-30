@@ -22,13 +22,19 @@ All decoys are served by the same engine (`llama-cpp-python`) with identical res
 
 Substitute recipes (seeds, quant mix, perturbation scale) go into the epoch schedule, so they are committed before the epoch and revealed after it (§3).
 
-**Serving variation.** Honest decoys, and every substitute, are served with per-epoch seeded serving settings (`n_threads`, `n_batch`, `n_ctx`) *(tunable)*. Outputs are then not byte-identical to a miner's local copy, so exact-match tricks don't work and miners need a statistical test.
+**Per-task substitutes (D10).** Every substituted task gets its own secret seeded random LoRA adapter. `perturbed` applies it to the claimed model; `quantized` applies it to the epoch's shared secret quant mix. No two tasks, and so no two miners, share a substitute, and output fingerprints can't be pooled across tasks.
+
+**Sampling enforcement and serving variation (D9).** Phase 0 measured that changing threads or batch sizes leaves outputs byte-identical (results/2026-11-30_serving_numerics.json). So:
+- the gateway clamps every request's `temperature` up to T_min *(provisional 0.7, tunable)* and replaces any client `seed` with a secret per-request seed, so no output can be replayed or exact-matched against a local copy. This applies to decoys and real endpoints alike.
+- honest decoys toggle flash-attention per epoch (same maths, different floating-point order), mimicking the numeric noise of real providers on other hardware. KV-cache quantization is not used for honest decoys.
+
+Miners therefore need a statistical test over samples, which is the skill that transfers to real endpoints.
 
 | Variant | Label y | What it serves |
 |---|---|---|
-| `honest` | 0 | The claimed model at the claimed quantization, with varied serving settings |
-| `quantized` | 1 | This epoch's secret custom quant mix of the claimed model |
-| `perturbed` | 1 | This epoch's secret perturbed-weight or random-LoRA copy of the claimed model |
+| `honest` | 0 | The claimed model at the claimed quantization; flash-attention toggled per epoch |
+| `quantized` | 1 | This epoch's secret custom quant mix of the claimed model, plus a per-task secret LoRA |
+| `perturbed` | 1 | The claimed model with a per-task secret random LoRA |
 | `other_family` | 1 | *(optional)* a similar-size model from another family |
 | `mixed(p)` | 1 | Sends each request to one of this epoch's substitutes with probability p ∈ {0.1, 0.3, 0.5} *(tunable)*, otherwise honest |
 | `evader` | 1 | Serves honest when a request looks like an audit (§2.3), otherwise a substitute |
@@ -51,11 +57,16 @@ A request counts as "audit-like" if any of these hold:
 This decoy rewards auditing that looks like ordinary traffic. Real cheaters can do the same thing, so this is a realistic test.
 
 ## 3. Assignments and the gateway
-- Each epoch, each miner gets K decoy audits *(provisional, see §9)* plus M = 0–3 real endpoints.
+- **Audited subset (D12):** each epoch, a PRF-chosen subset of at most N_max responsive miners is audited (§9). Miners outside the subset keep their EMA unchanged that epoch.
+- Each audited miner gets K decoy audits plus M = 0–3 real endpoints.
 - Each epoch the validator samples π ∈ [0.5, 0.7]. Each decoy assigned to a miner is substituted with probability π, independently.
 - Each assignment gets an **opaque URL per miner**: `https://<gateway>/e/<random-token>/v1/...`. The same underlying decoy gets a different token for every miner. Miners can't line up their tasks with each other.
 - **Query budget** per audit: at most B requests, each with `max_tokens` ≤ the cap in §9 *(provisional)*. Requests over budget get HTTP 429. This rewards tests that need few queries.
-- **Commitment:** at the start of each epoch the validator publishes `H = sha256(epoch || schedule_json || salt)`. The schedule maps each opaque token to its variant and includes the epoch's substitute recipes and serving settings. After scoring, it publishes `schedule_json` and `salt`. Any miner can then recompute its own score. On testnet these are published to a public JSON endpoint and a log. Anchoring them on-chain is a stretch goal.
+- **Seed-first commitment (D11):**
+  1. Before epoch block b, the validator publishes `H_seed = sha256(epoch ∥ seed ∥ salt)` **on-chain** (commitments) and on its public JSON endpoint.
+  2. All epoch randomness (π, labels, variants, substitute recipes, the audited subset, opaque tokens) is derived as `HMAC(seed, blockhash(b + δ))`. That block hash didn't exist when the seed was committed, so the validator can't grind labels.
+  3. After scoring, the validator reveals `seed`, `salt` and the canonical `schedule_json` (sorted keys, no whitespace). Anyone can recompute H_seed, re-derive the schedule and recompute their own score.
+  - Known limit: the validator knows the labels during the epoch and could leak them to its own miner. Multiple independent validators, and Yuma consensus across them, are the mitigation path.
 
 ### Known limit (be upfront about it in the pitch)
 On testnet everything goes through the validator's gateway, so miners can't tell decoys from real endpoints by URL. But real providers then see the gateway's IP, not the miners'. The production design is different: decoys sit at varied hosts behind realistic provider-style front ends, and miners query real endpoints directly from their own machines. Document this as the path to mainnet.
@@ -110,10 +121,12 @@ Weights (single epoch, no EMA, w ∝ max(0, s)): A 49.5%, B 27.6%, C 23.0%, D 0%
 | 7 | Latency as a tell | `latency_masked` wrapper | Sim: a timing-only classifier fails on masked decoys |
 | 8 | Audit traffic gets detected | `evader` decoy punishes detectable auditing | Sim: honest > naive_repeat on evader decoys |
 | 9 | Overspending on queries | Hard budget, 429 over budget | Gateway enforces it; tests |
-| 10 | Validator cheating on ground truth | Hash commitment (including substitute recipes), then reveal after scoring | Verification script for miners |
+| 10 | Validator cheating on ground truth | Seed committed on-chain before the randomness block; schedule derived from HMAC(seed, future block hash); reveal after scoring (D11) | Verification script for miners; test that a changed seed or schedule fails |
 | 11 | Validators copying weights | Commit-reveal weights (if available) and Yuma bonds | Documentation |
 | 12 | Memorising decoys over epochs | New tokens, new secret substitutes and new serving settings every epoch; randomised variant mix | Sim across 50+ epochs |
-| 13 | Identifying substitutes from public files (run every known substitute locally, match a greedy output) | Substitutes are generated secretly each epoch (D1); only the claimed model is public; serving settings vary | Test: a miner with every public GGUF does no better than the reference method |
+| 13 | Identifying substitutes from public files, or exact-matching greedy output against a local copy | Secret per-task substitutes (D1, D10); temperature floor and secret seeds at the gateway (D9) | Test: a temperature-0 exact-match miner does no better than chance on honest-vs-substituted |
+| 14 | Collusion or sybils pooling fingerprints across tasks | Per-(miner, task) substitutes (D10); per-miner opaque tokens | Sim: a colluding pair sharing samples gains no more than linearly |
+| 15 | Load griefing (registering many hotkeys, or long prompts slowing the shared farm) | Audited subset ≤ N_max (D12); prompt-token cap and per-miner fair queuing at the gateway | Gateway tests |
 
 ## 7. Product aggregation (real endpoints)
 - trust(endpoint) = Σ_i S_i · p_i(endpoint) / Σ_i S_i, using only miners with S_i > 0 and above the 25th percentile *(tunable)*
@@ -128,28 +141,29 @@ Weights (single epoch, no EMA, w ∝ max(0, s)): A 49.5%, B 27.6%, C 23.0%, D 0%
 - **Baseline adversarial miners shipped for the demo:** `lazy`, `random`, `copier`, `naive_repeat` (same prompt many times, gets caught by the evader), `timing_only`. The sim must show honest > naive_repeat and honest > timing_only on masked decoys; there is no required order between those two (D7).
 
 ## 9. Parameters table (keep in sync with `litmus/config.py`)
-Compute-bound parameters (K, B, max_tokens, miner count N, audit deadline) are **provisional** (D4). After P0-T05 measures CPU throughput, they are re-proposed so that one epoch's decoy compute uses ≤ 50% of the audit deadline on a 4–8 vCPU VPS.
+Compute-bound parameters were set by D13 (Option A) from measured CPU throughput, so that one epoch's decoy compute uses ≤ 50% of the audit deadline on 4 vCPU. If P1-T07 shows B = 30 lacks power, Option B applies: tempo 720, deadline 100 min, B = 60.
 
 | Name | Default | Notes |
 |---|---|---|
 | Claimed model | Qwen2.5-0.5B-Instruct Q8_0 | only public reference |
-| K decoys per miner per epoch | 10 | provisional |
+| K decoys per miner per epoch | 8 | D13 |
 | M real endpoints | 0–3 | unscored |
-| N miners (testnet demo) | 5 | provisional |
+| N_max audited miners per epoch | 5 | D12, D13 |
+| T_min (gateway temperature floor) | 0.7 | D9; provisional |
 | π range | 0.5–0.7 | sampled each epoch; per-decoy Bernoulli(π) |
-| B query budget per audit | 120 | provisional |
-| max_tokens | 64 | provisional |
+| B query budget per audit | 30 | D13 |
+| max_tokens | 32 | D13 |
 | clip | [0.02, 0.98] | for p and π_i |
 | α (EMA) | 0.2 | on raw skill |
 | evader R, W | 3, 10 min | |
-| evader burst | > max(4, 2 · B · 60 s / deadline) requests per 60 s | provisional |
+| evader burst | > max(4, 2 · B · 60 s / deadline) requests per 60 s (= 4 with D13) | provisional |
 | benchmark prompt list | first 500 of AlpacaEval, MT-Bench, GSM8K test, MMLU test, HumanEval + MET and llm-api-audit prompt sets | provisional |
 | mixed p | {0.1, 0.3, 0.5} | |
 | variant mix (substituted) | quantized 0.25, perturbed 0.25, mixed 0.20, evader 0.20, other_family 0.10 | provisional |
 | latency_masked share | 0.5 of substituted | provisional |
-| perturbation scale / LoRA rank | set in P0-T05 | provisional |
-| serving settings ranges | n_threads, n_batch, n_ctx: set in P0-T05 | provisional |
-| audit deadline | 45 min after dispatch | provisional; must fit inside the testnet tempo; check the tempo |
+| per-task LoRA rank / b_std | rank 8; b_std calibrated in the Phase 1 sim | D10; Phase 0 measured 5/12 greedy differences at b_std 0.002 and 10/12 at 0.01 |
+| honest serving variation | flash-attention on/off per epoch | D9 |
+| audit deadline | 45 min after dispatch | D13; tempo 360 blocks = 72 min on testnet (results/2026-11-30_testnet_reads.json) |
 
 ## 10. References (use these citations)
 - Gao, Liang, Guestrin, "Model Equality Testing: Which Model Is This API Serving?", ICLR 2025, arXiv 2410.20247
