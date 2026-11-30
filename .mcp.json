@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bittensor": {
+      "type": "http",
+      "url": "https://bittensor-mcp.flamewire.io/mcp"
+    }
+  }
+}

@@ -1,0 +1,61 @@
+# 01 — Project overview
+
+## One line
+**Litmus is a decentralized "mystery shopper" for paid AI APIs.** Miners audit endpoints to check whether they serve the model they advertise. The validator plants decoy endpoints whose cheating it controls, so it knows the right answer.
+
+## The problem
+Pay-as-you-go AI is sold through layers of providers, routers and resellers. The buyer can't see which model actually answered. Cutting costs is tempting: serve a quantized model, swap in a smaller one, route a share of traffic to something cheaper, or behave honestly only when someone seems to be testing.
+
+Evidence (cite these exact sources; don't embellish):
+- **Model Equality Testing** (Gao, Liang, Guestrin, ICLR 2025, arXiv 2410.20247): **11 of 31** commercial Llama endpoints served output distributions different from Meta's reference weights.
+- **Shadow API audits** (CISPA, March 2026, arXiv 2603.01919, as reported by dev.to): 17 shadow LLM APIs audited, with performance gaps of up to 47 points against the official endpoints they resell. Shadow APIs typically charge 50–90% below official rates.
+- **Boundary-probe audit** (arXiv 2605.29524): detects mixed-routing substitution at only 5–10% substituted traffic. **7 of 27** platform–model cells in a six-platform shadow-API audit were statistically inconsistent with their reference endpoints.
+- **Cai et al.** (arXiv 2504.04715, Berkeley): formalizes model-substitution auditing. Software detection is weak against adversaries; the authors point to TEEs as the most actionable defense for providers that cooperate.
+- **Malicious router study** (April 2026): 9 routers injected malicious code, 17 touched researcher-owned AWS canary credentials, and 1 drained ETH from a researcher-owned key.
+- **Dragos canary study** (Jul–Nov 2026): about 2 million prompts carrying canary secrets; evidence that data from at least 3 AI providers was exposed.
+
+## Why existing subnets don't cover this
+Several Bittensor subnets already verify inference. Each one verifies **its own miners**:
+- SN53 engy: TOPLOC activation fingerprints
+- SN96 Verathos: sumcheck proofs over Merkle-committed weights
+- SN2: zkML proof-of-inference
+- SN28: TEE routing
+
+None of them audits **third-party** endpoints from the outside: OpenAI-compatible resellers, router providers, shadow APIs. Those are black boxes that won't cooperate. Litmus is the external auditor.
+
+## The commodity
+A calibrated probability, per endpoint per epoch, that the endpoint is not serving its advertised model. These are aggregated into public trust scores and an audit API.
+
+## Why it needs Bittensor (the 10% suitability criterion)
+1. **Auditors must be hard to fingerprint.** A dishonest provider who spots audit-like traffic can send it to the genuine model (arXiv 2506.06975 designs specifically against this). One audit company is one recognisable traffic source. Many independent miners with different IPs, regions, prompt styles and timing are much harder to spot.
+2. **Better auditing methods emerge from competition.** Miners compete on detection skill against decoys that keep changing, including decoys that evade detection on purpose. That pushes methods forward faster than a single team would.
+3. **Ground truth stays honest.** The validator commits to each decoy schedule (by hash) before an epoch and reveals it afterwards, so anyone can check the scoring.
+
+## Target customers and go-to-market (10%)
+- **Wedge:** a free public leaderboard of providers serving popular open-weight models, showing which endpoints match their reference.
+- **Paying customers:**
+  - AI research labs, who need reproducible results through third-party APIs
+  - enterprises buying through resellers
+  - routers and aggregators, who want to certify their providers
+  - agent platforms
+- **Monetization:**
+  - audit API and continuous monitoring subscriptions
+  - provider certification: providers pay to be audited, like a security audit, and display a badge
+  - pay-per-report over stablecoin or x402 rails later
+- **Revenue use:** fund subnet alpha buybacks, so the subnet doesn't depend on emissions alone (part of the sustainability criterion).
+- **Roadmap to mainnet:** testnet demo → public leaderboard with real endpoints → design-partner pilots → mainnet registration.
+
+## Judging map (Track 1)
+| Criterion | Weight | Where we earn it |
+|---|---|---|
+| Incentive mechanism design | 30% | docs/02. Decoy ground truth, log-loss skill over a baseline, pay proportional to score (not rank), hidden assignments per miner, committed schedules, an evader decoy that rewards stealthy auditing |
+| Technical execution | 25% | Working testnet subnet; the simulator and live run show the same miner ranking the spec predicts; adversarial miners shown earning zero |
+| Market relevance | 15% | The evidence above, plus a clear difference from SN53, SN96, SN2 and SN28 |
+| Suitability for Bittensor | 10% | Auditor fingerprinting argument and competition on methods |
+| Scalability and sustainability | 10% | Revenue model, buybacks, decoys that scale to many claimed models |
+| Go-to-market | 10% | Leaderboard wedge, customer list, pricing sketch, mainnet roadmap |
+
+## Claims to avoid (unverified; keep them out of the pitch)
+- "OpenRouter dropped providers because of the Dragos research." This couldn't be verified.
+- Any market size figure without a source.
+- Any statement that a named provider cheats, unless our own committed results show it and the wording is statistical ("inconsistent with reference at p < x").
