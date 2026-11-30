@@ -131,7 +131,8 @@ async def run(engine_kind: str, n_decoys: int, n_real: int, seed: int) -> dict[s
         claimed_model=cfg.claimed_model,
         max_tokens_cap=cfg.max_tokens,
         lora_rank=cfg.lora_rank,
-        lora_b_std=0.01,
+        perturbed_b_stds=cfg.perturbed_b_stds,
+        quantized_b_std=cfg.quantized_lora_b_std,
         evader_burst_threshold=cfg.evader_burst_threshold(),
     )
     farm.load_epoch(sched)

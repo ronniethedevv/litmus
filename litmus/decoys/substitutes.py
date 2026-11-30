@@ -27,6 +27,14 @@ class LoraSpec:
     b_std: float
 
 
+def derive_quant_mix(
+    seed: int, bases: tuple[str, ...], n_rules: int = 8
+) -> tuple[str, tuple[tuple[str, str], ...]]:
+    """D15: a secret base type (e.g. Q4_0 or Q3_K_M) plus seeded per-tensor overrides."""
+    base = random.Random(f"base|{seed}").choice(bases)
+    return base, derive_quant_mix_rules(seed, n_rules)
+
+
 def derive_quant_mix_rules(seed: int, n_rules: int = 8) -> tuple[tuple[str, str], ...]:
     """Seeded tensor-type overrides: (regex over tensor names, ggml type name)."""
     rng = random.Random(seed)
@@ -38,9 +46,14 @@ def derive_quant_mix_rules(seed: int, n_rules: int = 8) -> tuple[tuple[str, str]
 
 
 def build_quant_mix(
-    fp16_path: str, out_path: str, rules: tuple[tuple[str, str], ...], nthread: int = 4
+    fp16_path: str,
+    out_path: str,
+    rules: tuple[tuple[str, str], ...],
+    nthread: int = 4,
+    base: str = "Q8_0",
 ) -> None:
-    """FP16 -> Q8_0 with per-tensor overrides, via the C API bundled in llama-cpp-python."""
+    """FP16 -> ``base`` (e.g. Q4_0, Q3_K_M) with per-tensor overrides, via the C API
+    bundled in llama-cpp-python."""
     import llama_cpp as lc
 
     arr = (lc.llama_model_tensor_override * (len(rules) + 1))()
@@ -52,7 +65,7 @@ def build_quant_mix(
         arr[i].type = getattr(lc, f"GGML_TYPE_{type_name}")
     arr[len(rules)].pattern = None
     params = lc.llama_model_quantize_default_params()
-    params.ftype = lc.LLAMA_FTYPE_MOSTLY_Q8_0
+    params.ftype = getattr(lc, f"LLAMA_FTYPE_MOSTLY_{base}")
     params.nthread = nthread
     params.tt_overrides = ctypes.cast(arr, type(params.tt_overrides))
     rc = lc.llama_model_quantize(fp16_path.encode(), out_path.encode(), ctypes.byref(params))

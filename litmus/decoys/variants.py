@@ -50,7 +50,8 @@ def route_for(
     rng: random.Random,
     *,
     lora_rank: int,
-    lora_b_std: float,
+    perturbed_b_stds: tuple[float, ...],
+    quantized_b_std: float,
     audit_like: bool = False,
 ) -> Route:
     if entry.real_endpoint or entry.variant is None:
@@ -58,10 +59,11 @@ def route_for(
     if entry.variant is Variant.HONEST:
         return honest_route(lora_rank)
     assert entry.lora_seed is not None  # guaranteed by ScheduleEntry validation (D10)
-    lora = LoraSpec(seed=entry.lora_seed, rank=lora_rank, b_std=lora_b_std)
+    lora = LoraSpec(seed=entry.lora_seed, rank=lora_rank, b_std=quantized_b_std)
     match entry.variant:
-        case Variant.PERTURBED:
-            return Route("honest", lora)
+        case Variant.PERTURBED:  # D15: strength drawn per task from the ladder
+            b = perturbed_b_stds[entry.lora_seed % len(perturbed_b_stds)]
+            return Route("honest", LoraSpec(seed=entry.lora_seed, rank=lora_rank, b_std=b))
         case Variant.QUANTIZED:
             return Route("quantmix", lora)
         case Variant.OTHER_FAMILY:

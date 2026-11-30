@@ -42,7 +42,8 @@ def _farm_app() -> Any:
         claimed_model="leaky-internal-name",
         max_tokens_cap=32,
         lora_rank=8,
-        lora_b_std=0.01,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
     )
     entries = (
         ScheduleEntry(token="honest" + "h" * 20, miner_hotkey="m1", variant=Variant.HONEST),

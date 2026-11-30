@@ -71,7 +71,8 @@ def _farm(engine: FakeEngine, clock: Clock, **kw: object) -> tuple[DecoyFarm, st
         claimed_model="m",
         max_tokens_cap=8,
         lora_rank=8,
-        lora_b_std=0.01,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
         evader_burst_threshold=CFG.evader_burst_threshold(),
         clock=clock,
         **kw,
@@ -161,7 +162,8 @@ def test_masked_latency_within_15_percent_of_honest() -> None:
         claimed_model="m",
         max_tokens_cap=8,
         lora_rank=8,
-        lora_b_std=0.01,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
         latency_calibration_requests=8,
     )
     entries = [

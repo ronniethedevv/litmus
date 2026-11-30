@@ -39,7 +39,8 @@ def test_real_decoys_answer_and_substitutes_differ(tmp_path: Path) -> None:
         claimed_model="Qwen2.5-0.5B-Instruct-Q8_0",
         max_tokens_cap=24,
         lora_rank=8,
-        lora_b_std=0.01,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
     )
     toks = {
         v: f"{v.value}_{'t' * 20}"

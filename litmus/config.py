@@ -89,7 +89,9 @@ class LitmusConfig(BaseSettings):
     latency_masked_share: float = Field(0.5, ge=0.0, le=1.0)
     # Per-task secret LoRA (D10); b_std calibrated in the Phase 1 sim (None = not chosen).
     lora_rank: int = Field(8, ge=1)
-    lora_b_std: float | None = None
+    perturbed_b_stds: tuple[float, ...] = (0.02, 0.05)  # D15 ladder: hard, easy
+    quantized_lora_b_std: float = Field(0.002, ge=0.0)  # D15: fingerprint breaker only
+    quant_mix_bases: tuple[str, ...] = ("Q4_0", "Q3_K_M")  # D15
     honest_flash_attn_toggle: bool = True  # D9
 
     # --- Product (§7) ---

@@ -140,6 +140,7 @@ class EpochSchedule(_Frozen):
     pi: float = Field(gt=0.0, lt=1.0)
     audited_miners: tuple[str, ...]
     honest_flash_attn: bool
+    quant_mix_base: str = "Q8_0"  # D15: Q4_0 or Q3_K_M in production
     quant_mix_rules: tuple[tuple[str, str], ...] = ()
     entries: tuple[ScheduleEntry, ...]
 

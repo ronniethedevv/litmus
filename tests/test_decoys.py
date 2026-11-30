@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from litmus.decoys.engine import FakeEngine, Route
 from litmus.decoys.server import SYSTEM_FINGERPRINT, DecoyFarm, create_decoy_app
-from litmus.decoys.substitutes import LoraSpec, derive_quant_mix_rules
+from litmus.decoys.substitutes import LoraSpec, derive_quant_mix, derive_quant_mix_rules
 from litmus.decoys.variants import route_for, task_rng
 from litmus.protocol import EpochSchedule, ScheduleEntry, Variant
 
@@ -43,7 +43,8 @@ def _client(other: bool = True) -> tuple[TestClient, FakeEngine]:
         claimed_model=CLAIMED,
         max_tokens_cap=32,
         lora_rank=8,
-        lora_b_std=0.01,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
         has_other_family=other,
     )
     farm.load_epoch(_schedule([_entry(v, t) for v, t in TOKENS.items()]))
@@ -116,11 +117,17 @@ def test_substitutes_answer_differently_from_honest() -> None:
 def test_mixed_routes_about_p_and_is_reproducible() -> None:
     e = _entry(Variant.MIXED, TOKENS[Variant.MIXED])
     rng = task_rng(e)
-    routes = [route_for(e, rng, lora_rank=8, lora_b_std=0.01) for _ in range(2000)]
+    routes = [
+        route_for(e, rng, lora_rank=8, perturbed_b_stds=(0.02, 0.05), quantized_b_std=0.002)
+        for _ in range(2000)
+    ]
     share = sum(not r.is_honest for r in routes) / len(routes)
     assert abs(share - 0.3) < 0.04
     rng2 = task_rng(e)
-    assert routes[:50] == [route_for(e, rng2, lora_rank=8, lora_b_std=0.01) for _ in range(50)]
+    assert routes[:50] == [
+        route_for(e, rng2, lora_rank=8, perturbed_b_stds=(0.02, 0.05), quantized_b_std=0.002)
+        for _ in range(50)
+    ]
 
 
 def test_errors_and_limits() -> None:
@@ -144,14 +151,23 @@ def test_errors_and_limits() -> None:
 
 def test_load_epoch_rejections() -> None:
     eng = FakeEngine()
-    farm = DecoyFarm(eng, claimed_model=CLAIMED, max_tokens_cap=32, lora_rank=8, lora_b_std=0.01)
+    farm = DecoyFarm(
+        eng,
+        claimed_model=CLAIMED,
+        max_tokens_cap=32,
+        lora_rank=8,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
+    )
     with pytest.raises(ValueError, match="other-family"):
         farm.load_epoch(_schedule([_entry(Variant.OTHER_FAMILY, TOKENS[Variant.OTHER_FAMILY])]))
     real = ScheduleEntry(token="real" + "x" * 20, miner_hotkey="m1", real_endpoint=True)
     farm.load_epoch(_schedule([real, _entry(Variant.HONEST, TOKENS[Variant.HONEST])]))
     assert farm.tokens() == {TOKENS[Variant.HONEST]}  # real endpoints are not served here
     with pytest.raises(ValueError):
-        route_for(real, task_rng(real), lora_rank=8, lora_b_std=0.01)
+        route_for(
+            real, task_rng(real), lora_rank=8, perturbed_b_stds=(0.02, 0.05), quantized_b_std=0.002
+        )
 
 
 def test_substitutes_differ_every_epoch() -> None:
@@ -187,3 +203,24 @@ def test_fake_engine_greedy_ignores_seed() -> None:
     b = eng.complete(Route("honest"), temperature=0.0, seed=2, **kw)  # type: ignore[arg-type]
     c = eng.complete(Route("honest"), temperature=0.7, seed=2, **kw)  # type: ignore[arg-type]
     assert a == b and a != c
+
+
+def test_d15_ladder_and_quant_mix_base() -> None:
+    lad = (0.02, 0.05)
+    seen = set()
+    for seed in range(20):
+        e = ScheduleEntry(
+            token="p" * 20, miner_hotkey="m1", variant=Variant.PERTURBED, lora_seed=seed
+        )
+        r = route_for(e, task_rng(e), lora_rank=8, perturbed_b_stds=lad, quantized_b_std=0.002)
+        assert r.lora is not None and r.lora.b_std in lad
+        seen.add(r.lora.b_std)
+        q = ScheduleEntry(
+            token="q" * 20, miner_hotkey="m1", variant=Variant.QUANTIZED, lora_seed=seed
+        )
+        rq = route_for(q, task_rng(q), lora_rank=8, perturbed_b_stds=lad, quantized_b_std=0.002)
+        assert rq.base == "quantmix" and rq.lora is not None and rq.lora.b_std == 0.002
+    assert seen == set(lad)  # both rungs used
+    bases = {derive_quant_mix(s, ("Q4_0", "Q3_K_M"))[0] for s in range(20)}
+    assert bases == {"Q4_0", "Q3_K_M"}
+    assert derive_quant_mix(5, ("Q4_0",)) == derive_quant_mix(5, ("Q4_0",))

@@ -167,12 +167,15 @@ def evaluate_layout(
             lambda r, prob=prob: r["kind"] == "mixed" and r["p_mix"] == prob
         )
     mixed_auc = sum(per_type[f"mixed_p{q}"] for q in MIXED_PS) / len(MIXED_PS)
+    choices: list[tuple[str, tuple[float, ...]]] = [(f"b{b}", (b,)) for b in b_stds]
+    if len(b_stds) > 1:
+        choices.append(("ladder", tuple(b_stds)))  # D15: strength drawn per task
     spec_auc = {
-        f"b{b}": mix["quantized"] * per_type["quantized"]
+        key: mix["quantized"] * per_type["quantized"]
         + mix["evader"] * per_type["quantized"]  # stealthy audits see the substitute
-        + mix["perturbed"] * per_type[f"perturbed_b{b}"]
+        + mix["perturbed"] * sum(per_type[f"perturbed_b{b}"] for b in bs) / len(bs)
         + mix["mixed"] * mixed_auc
-        for b in b_stds
+        for key, bs in choices
     }
     fpr = {
         f"fa_{fa}": float(
@@ -183,14 +186,14 @@ def evaluate_layout(
 
     # Calibration: fit on split 0, evaluate on split 1, under the spec mix (pi = 0.6).
     calib: dict[str, Any] = {}
-    for b in b_stds:
+    for key, bs in choices:
 
-        def wtype(r: dict[str, Any], b: float = b) -> tuple[int, float] | None:
+        def wtype(r: dict[str, Any], bs: tuple[float, ...] = bs) -> tuple[int, float] | None:
             if r["kind"] == "honest":
                 return 0, 0.4
             if r["kind"] == "quantized":
                 return 1, 0.6 * (mix["quantized"] + mix["evader"])
-            if r["kind"] == "perturbed" and r["b_std"] == b:
+            if r["kind"] == "perturbed" and r["b_std"] in bs:
                 return 1, 0.6 * mix["perturbed"]
             if r["kind"] == "mixed":
                 return 1, 0.6 * mix["mixed"] / len(MIXED_PS)
@@ -218,7 +221,12 @@ def evaluate_layout(
         exp_ll = sum(w * ll(cal(z), y) for (z, y, _), w in zip(test, tw, strict=True))
         exp_ll /= sum(tw)
         base = -(0.6 * math.log(0.6) + 0.4 * math.log(0.4))
-        calib[f"b{b}"] = {
+        if STAT == "loglik" and per == 1 and budget == 30 and key == "ladder":
+            both = train + test  # shipped default: production layout, fitted on every audit
+            fit_logistic(
+                [z for z, _, _ in both], [y for _, y, _ in both], weights=weights(both)
+            ).save(Path("litmus/miner/engines/calibration_default.json"))
+        calib[key] = {
             "a": cal.a,
             "b": cal.b,
             "heldout_expected_log_loss": exp_ll,

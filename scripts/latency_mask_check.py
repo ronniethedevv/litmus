@@ -64,7 +64,8 @@ def main() -> None:
         claimed_model="Qwen2.5-0.5B-Instruct-Q8_0",
         max_tokens_cap=32,
         lora_rank=8,
-        lora_b_std=0.01,
+        perturbed_b_stds=(0.02, 0.05),
+        quantized_b_std=0.002,
         latency_calibration_requests=8,
     )
     conds = {

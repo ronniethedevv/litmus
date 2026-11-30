@@ -69,7 +69,8 @@ class DecoyFarm:
         claimed_model: str,
         max_tokens_cap: int,
         lora_rank: int,
-        lora_b_std: float,
+        perturbed_b_stds: tuple[float, ...],
+        quantized_b_std: float,
         has_other_family: bool = False,
         evader_repeat_r: int = 3,
         evader_window_s: float = 600.0,
@@ -85,7 +86,8 @@ class DecoyFarm:
         self.claimed_model = claimed_model
         self.max_tokens_cap = max_tokens_cap
         self.lora_rank = lora_rank
-        self.lora_b_std = lora_b_std
+        self.perturbed_b_stds = perturbed_b_stds
+        self.quantized_b_std = quantized_b_std
         self.has_other_family = has_other_family
         self._evader_cfg = (
             evader_repeat_r,
@@ -175,7 +177,8 @@ class DecoyFarm:
                 entry,
                 self._rngs[token],
                 lora_rank=self.lora_rank,
-                lora_b_std=self.lora_b_std,
+                perturbed_b_stds=self.perturbed_b_stds,
+                quantized_b_std=self.quantized_b_std,
                 audit_like=audit_like,
             )
             c, dt = self._timed(

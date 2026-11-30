@@ -16,13 +16,13 @@ Every audit task targets an **endpoint**: an OpenAI-compatible URL plus a **clai
 All decoys are served by the same engine (`llama-cpp-python`) with identical response formatting and headers. That way the serving stack can't give the answer away.
 
 **Secret substitutes (D1).** No substitute may be reproducible from public files. At the start of each epoch the validator generates that epoch's substitutes from a secret seed:
-- **custom quant mix:** the claimed model re-quantized with seeded per-tensor type overrides (llama-quantize tensor-type overrides), so the result matches no published GGUF
+- **custom quant mix:** the claimed model re-quantized from FP16 to a Q4_0 or Q3_K_M base with seeded per-tensor type overrides (llama-quantize tensor-type overrides), so the result matches no published GGUF
 - **perturbed weights:** the claimed model with a small seeded weight perturbation, or a random LoRA adapter applied at load time. Scale *(tunable)*.
 - **other family** *(optional)*: a model of similar size from a different family
 
 Substitute recipes (seeds, quant mix, perturbation scale) go into the epoch schedule, so they are committed before the epoch and revealed after it (§3).
 
-**Per-task substitutes (D10).** Every substituted task gets its own secret seeded random LoRA adapter. `perturbed` applies it to the claimed model; `quantized` applies it to the epoch's shared secret quant mix. No two tasks, and so no two miners, share a substitute, and output fingerprints can't be pooled across tasks.
+**Per-task substitutes (D10) and difficulty ladder (D15).** Every substituted task gets its own secret seeded random LoRA adapter. `perturbed` applies it to the claimed model, with strength b_std drawn per task from {0.02 (hard), 0.05 (easy)}. `quantized` applies a light one (b_std 0.002) to the epoch's shared secret quant mix: a Q4_0 or Q3_K_M base with seeded per-tensor overrides. Measured detectability at B = 30 runs from AUROC 0.55 (mixed p = 0.1) to 1.0 (quantized, perturbed 0.05) (results/2026-11-30_reference_miner_eval_loglik_pilot.json), so competent auditors clearly beat chance while hard rungs still reward better methods. An earlier, gentler calibration was undetectable at any affordable budget (results/2026-11-30_substitute_effect_sizes.json). No two tasks, and so no two miners, share a substitute, and output fingerprints can't be pooled across tasks.
 
 **Sampling enforcement and serving variation (D9).** Phase 0 measured that changing threads or batch sizes leaves outputs byte-identical (results/2026-11-30_serving_numerics.json). So:
 - the gateway clamps every request's `temperature` up to T_min *(provisional 0.7, tunable)* and replaces any client `seed` with a secret per-request seed, so no output can be replayed or exact-matched against a local copy. This applies to decoys and real endpoints alike.
@@ -134,14 +134,14 @@ Weights (single epoch, no EMA, w ∝ max(0, s)): A 49.5%, B 27.6%, C 23.0%, D 0%
 - Wording is always statistical: "inconsistent with reference", never "cheating"
 
 ## 8. Reference miner (what we ship as the baseline)
-- **Method:** a two-sample Model Equality Test (MMD with a Hamming string kernel, Gao et al. 2410.20247). It compares endpoint samples with samples from a local reference of the claimed model, using the same prompts and sampling settings.
+- **Method (D16):** a likelihood test. The miner scores each endpoint completion by its mean per-token log-probability under its local copy of the claimed model, at the audit's temperature, and compares that with the scores of its own reference samples for the same prompts. The test is a two-sided permutation test within prompts, following the likelihood/rank idea of arXiv 2506.06975. The two-sample Model Equality Test (MMD with a Hamming string kernel, Gao et al. 2410.20247) ships as an optional second engine. On the same audits it was weaker (spec-mix AUROC 0.80 vs 0.94; results/2026-11-30_reference_miner_eval_pilot.json, *_loglik_pilot.json).
 - **Reference cache (D4):** the miner precomputes reference samples for its prompt pool offline and caches them, so audit time is spent on endpoint queries, not local generation.
-- **Stealth:** many distinct prompts drawn from a varied pool, about 1–2 samples per prompt, normal temperatures, `n = 1`, paced requests. One completion per prompt is valid, because the test runs over (prompt, completion) pairs.
+- **Stealth:** many distinct prompts drawn from a varied pool, 1 sample per prompt, normal temperatures, `n = 1`, paced requests under the burst threshold.
 - **Calibration:** map the test statistic or p-value to `p_substituted` with a logistic calibration. Fit it offline on a local honest-versus-substituted simulation and save the fitted parameters.
 - **Baseline adversarial miners shipped for the demo:** `lazy`, `random`, `copier`, `naive_repeat` (same prompt many times, gets caught by the evader), `timing_only`. The sim must show honest > naive_repeat and honest > timing_only on masked decoys; there is no required order between those two (D7).
 
 ## 9. Parameters table (keep in sync with `litmus/config.py`)
-Compute-bound parameters were set by D13 (Option A) from measured CPU throughput, so that one epoch's decoy compute uses ≤ 50% of the audit deadline on 4 vCPU. If P1-T07 shows B = 30 lacks power, Option B applies: tempo 720, deadline 100 min, B = 60.
+Compute-bound parameters were set by D13 (Option A) from measured CPU throughput, so that one epoch's decoy compute uses ≤ 50% of the audit deadline on 4 vCPU. P1-T07 confirmed B = 30 (D17): B = 60 adds little on the hard rungs.
 
 | Name | Default | Notes |
 |---|---|---|
@@ -161,7 +161,8 @@ Compute-bound parameters were set by D13 (Option A) from measured CPU throughput
 | mixed p | {0.1, 0.3, 0.5} | |
 | variant mix (substituted) | quantized 0.25, perturbed 0.25, mixed 0.20, evader 0.20, other_family 0.10 | provisional |
 | latency_masked share | 0.5 of substituted | provisional |
-| per-task LoRA rank / b_std | rank 8; b_std calibrated in the Phase 1 sim | D10; Phase 0 measured 5/12 greedy differences at b_std 0.002 and 10/12 at 0.01 |
+| per-task LoRA rank / b_std | rank 8; perturbed b_std ∈ {0.02, 0.05}; quantized b_std 0.002 | D10, D15 |
+| quant-mix base | Q4_0 or Q3_K_M, chosen per epoch | D15 |
 | honest serving variation | flash-attention on/off per epoch | D9 |
 | audit deadline | 45 min after dispatch | D13; tempo 360 blocks = 72 min on testnet (results/2026-11-30_testnet_reads.json) |
 
