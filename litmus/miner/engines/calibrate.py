@@ -28,7 +28,9 @@ class Calibration:
 
     @classmethod
     def load(cls, path: str | Path) -> Calibration:
-        return cls(**json.loads(Path(path).read_text()))
+        """Reads a, b (and lo, hi if present); other keys (provenance) are ignored."""
+        d = json.loads(Path(path).read_text())
+        return cls(**{k: d[k] for k in ("a", "b", "lo", "hi") if k in d})
 
 
 def fit_logistic(

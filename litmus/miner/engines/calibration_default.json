@@ -1,0 +1,16 @@
+{
+  "a": -2.0131848038514297,
+  "b": 1.4952269280761623,
+  "lo": 0.02,
+  "hi": 0.98,
+  "provenance": {
+    "source": "results/2026-11-30_rut_eval.json",
+    "key": "perm_loglik_B30_m32",
+    "test": "mean-log-likelihood permutation test (D19)",
+    "budget": 30,
+    "ref_per_prompt": 32,
+    "fitted_on": "all simulated audits of that combination, weighted to the spec mix (pi = 0.6, D15 ladder)",
+    "heldout_expected_skill_per_task": 0.32207876273082664,
+    "spec_auroc": 0.9039453125
+  }
+}

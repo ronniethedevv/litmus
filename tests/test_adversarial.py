@@ -7,6 +7,7 @@ from litmus.miner.adversarial import (
     Copier,
     EpochContext,
     Lazy,
+    LoglikAuditor,
     NaiveRepeat,
     RandomMiner,
     RutAuditor,
@@ -69,7 +70,16 @@ MIX = [(Variant.HONEST, False)] * 4 + [
 
 
 def test_every_strategy_runs_and_stays_in_budget() -> None:
-    strategies = [RutAuditor(CAL), Lazy(), RandomMiner(), Copier(), NaiveRepeat(CAL), TimingOnly()]
+    strategies = [
+        LoglikAuditor(CAL),
+        RutAuditor(CAL),
+        Lazy(),
+        RandomMiner(),
+        Copier(),
+        NaiveRepeat(CAL),
+        NaiveRepeat(CAL, method="rut"),
+        TimingOnly(),
+    ]
     for k, s in enumerate(strategies):
         tasks, eps = _tasks(MIX, seed=k)
         out = s.audit(tasks, _ctx(k, peers={"p1": [0.1, 0.9]}))
@@ -172,3 +182,13 @@ def test_strategies_on_real_model_banks() -> None:
     for s in (RutAuditor(CAL), Lazy(), RandomMiner(), Copier(), NaiveRepeat(CAL), TimingOnly()):
         out = s.audit(dict(tasks), ctx)
         assert set(out) == set(tasks) and all(0 <= p <= 1 for p in out.values())
+
+
+def test_shipped_loglik_auditor_separates_substitutes() -> None:
+    hon, sub = [], []
+    for seed in range(6):
+        tasks, eps = _tasks(MIX, seed)
+        out = LoglikAuditor(CAL).audit(tasks, _ctx(seed))
+        for tok, (v, _, _) in eps.items():
+            (hon if v is Variant.HONEST else sub).append(out[tok])
+    assert statistics.mean(sub) > statistics.mean(hon) + 0.2

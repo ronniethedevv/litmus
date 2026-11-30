@@ -17,7 +17,7 @@ SECRET = EpochSecret(seed=bytes(range(32)), salt=bytes(range(32, 64)))
 
 
 def _epoch():
-    c = make_commitment(3, SECRET, BLOCK, MINERS)
+    c = make_commitment(3, SECRET, BLOCK, MINERS, CFG)
     s = build_schedule(
         epoch=3,
         seed=SECRET.seed,
@@ -41,7 +41,7 @@ def _tampered(s: EpochSchedule) -> EpochSchedule:
 def test_honest_reveal_passes_every_check() -> None:
     c, _, r = _epoch()
     rep = verify_reveal(c, r, chain_block_hash=BH, cfg=CFG)
-    assert rep.ok and set(rep.checks) == {"h_seed", "miners", "block_hash", "derivation"}
+    assert rep.ok and set(rep.checks) == {"h_seed", "miners", "config", "block_hash", "derivation"}
 
 
 def test_tampered_schedule_fails_derivation() -> None:
@@ -50,6 +50,7 @@ def test_tampered_schedule_fails_derivation() -> None:
     rep = verify_reveal(c, bad, chain_block_hash=BH, cfg=CFG)
     assert not rep.ok and rep.checks["derivation"] is False
     assert rep.checks["h_seed"] and rep.checks["block_hash"] and rep.checks["miners"]
+    assert rep.checks["config"]
 
 
 def test_wrong_seed_wrong_block_hash_and_changed_miner_set_fail() -> None:
@@ -71,9 +72,9 @@ def test_wrong_seed_wrong_block_hash_and_changed_miner_set_fail() -> None:
     )
     rep = verify_reveal(c, make_reveal(3, SECRET, s2, grind), chain_block_hash=BH, cfg=CFG)
     assert rep.checks["miners"] is False and rep.checks["derivation"] is True
-    no_mh = c.model_copy(update={"miners_hash": None})
-    rep = verify_reveal(no_mh, r, chain_block_hash=BH, cfg=CFG)
-    assert rep.ok and "miners" not in rep.checks and rep.notes
+    other_cfg = LitmusConfig(_env_file=None, other_family_enabled=False, k_decoys=9)
+    rep = verify_reveal(c, r, chain_block_hash=BH, cfg=other_cfg)
+    assert rep.checks["config"] is False and rep.notes
 
 
 def test_malformed_reveal_fails_cleanly() -> None:
@@ -136,3 +137,10 @@ def test_cli(tmp_path: Path) -> None:
     assert "PASS  derivation" in ok.stdout and "your raw skill" in ok.stdout
     bad = run("t.json")
     assert bad.returncode == 1 and "FAIL  derivation" in bad.stdout
+
+
+def test_config_hash_ignores_deployment_fields_only() -> None:
+    a = LitmusConfig(_env_file=None).mechanism_hash()
+    assert a == LitmusConfig(_env_file=None, netuid=42, wallet_name="x").mechanism_hash()
+    assert a != LitmusConfig(_env_file=None, budget_b=31).mechanism_hash()
+    assert a != LitmusConfig(_env_file=None, t_min=0.8).mechanism_hash()

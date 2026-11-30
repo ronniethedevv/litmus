@@ -186,14 +186,14 @@ def miners_hash(miners: tuple[str, ...] | list[str]) -> str:
 
 
 class Commitment(_Frozen):
-    """Published on-chain before the epoch's randomness block (D11). ``miners_hash`` commits
-    the responsive-miner set the schedule is derived from (proposed in P1-T10; enforced when
-    present)."""
+    """Published on-chain before the epoch's randomness block (D11, D20). Binds the seed, the
+    responsive-miner set and the mechanism parameters the schedule is derived from."""
 
     epoch: int = Field(ge=0)
     h_seed: Hex32
     randomness_block: int = Field(ge=0)
-    miners_hash: Hex32 | None = None
+    miners_hash: Hex32
+    config_hash: Hex32
 
 
 class Reveal(_Frozen):

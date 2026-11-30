@@ -71,7 +71,13 @@ def _schedule() -> EpochSchedule:
             verdicts=(AuditVerdict(token=TOK, p_substituted=0.1, n_queries=3),),
         ),
         _schedule(),
-        Commitment(epoch=7, h_seed="f" * 64, randomness_block=1003),
+        Commitment(
+            epoch=7,
+            h_seed="f" * 64,
+            randomness_block=1003,
+            miners_hash="a" * 64,
+            config_hash="b" * 64,
+        ),
         Reveal(epoch=7, seed=SEED.hex(), salt=SALT.hex(), schedule=_schedule()),
     ],
 )
@@ -98,13 +104,15 @@ def test_canonical_json_is_deterministic_and_compact() -> None:
 
 def test_commitment_reveal_matches_and_detects_tampering() -> None:
     h = compute_h_seed(7, SEED, SALT)
-    c = Commitment(epoch=7, h_seed=h, randomness_block=1003)
+    c = Commitment(
+        epoch=7, h_seed=h, randomness_block=1003, miners_hash="a" * 64, config_hash="b" * 64
+    )
     r = Reveal(epoch=7, seed=SEED.hex(), salt=SALT.hex(), schedule=_schedule())
     assert r.matches(c)
     bad_seed = Reveal(epoch=7, seed=bytes(32).hex(), salt=SALT.hex(), schedule=_schedule())
     assert not bad_seed.matches(c)
-    assert not r.matches(Commitment(epoch=8, h_seed=h, randomness_block=1003))
-    assert not r.matches(Commitment(epoch=7, h_seed=h, randomness_block=1004))
+    assert not r.matches(c.model_copy(update={"epoch": 8}))
+    assert not r.matches(c.model_copy(update={"randomness_block": 1004}))
 
 
 def test_h_seed_input_checks() -> None:

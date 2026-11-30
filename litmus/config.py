@@ -21,6 +21,20 @@ VARIANTS_SUBSTITUTED: tuple[str, ...] = (
 )
 
 
+DEPLOYMENT_FIELDS = frozenset(
+    {
+        "models_dir",
+        "network",
+        "netuid",
+        "wallet_name",
+        "wallet_hotkey",
+        "gateway_url",
+        "benchmark_hashes_path",
+        "upstream_timeout_s",
+    }
+)
+
+
 class LitmusConfig(BaseSettings):
     """Mechanism and deployment parameters (docs/02 §9)."""
 
@@ -119,6 +133,16 @@ class LitmusConfig(BaseSettings):
         if any(not 0.0 < p < 1.0 for p in self.mixed_p):
             raise ValueError("mixed_p values must be in (0, 1)")
         return self
+
+    def mechanism_hash(self) -> str:
+        """sha256 of the canonical mechanism parameters (D20). Deployment fields (network,
+        wallet, paths, URLs) are excluded: they don't affect the schedule or the scoring."""
+        import hashlib
+        import json
+
+        params = self.model_dump(mode="json", exclude=set(DEPLOYMENT_FIELDS))
+        blob = json.dumps(params, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(blob.encode()).hexdigest()
 
     def effective_variant_mix(self) -> dict[str, float]:
         """Variant mix with other_family's share moved to perturbed when it is disabled."""

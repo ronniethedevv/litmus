@@ -17,6 +17,7 @@ from litmus.config import LitmusConfig
 from litmus.miner.adversarial import (
     Copier,
     Lazy,
+    LoglikAuditor,
     NaiveRepeat,
     RandomMiner,
     RutAuditor,
@@ -36,7 +37,8 @@ def main() -> None:
     ap.add_argument("--latency", default="results/2026-11-30_latency_mask.json")
     ap.add_argument("--calibration", default="litmus/miner/engines/calibration_default.json")
     ap.add_argument("--m", type=int, default=32)
-    ap.add_argument("--score", choices=["logrank", "loglik"], default="logrank")
+    ap.add_argument("--method", choices=["loglik", "rut"], default="loglik")  # D19
+    ap.add_argument("--score", choices=["logrank", "loglik"], default="logrank")  # RUT only
     ap.add_argument("--epochs", type=int, default=50)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="main")
@@ -51,7 +53,9 @@ def main() -> None:
         cal = Calibration(a=-1.0, b=1.0)
     idx = 1 if a.score == "logrank" else 0
 
-    def honest() -> RutAuditor:
+    def honest() -> LoglikAuditor | RutAuditor:
+        if a.method == "loglik":
+            return LoglikAuditor(cal, m=a.m)
         return RutAuditor(cal, m=a.m, score_idx=idx)
 
     roster = {
@@ -61,7 +65,7 @@ def main() -> None:
         "lazy": Lazy(),
         "random": RandomMiner(),
         "copier": Copier(),
-        "naive_repeat": NaiveRepeat(cal, m=a.m, score_idx=idx),
+        "naive_repeat": NaiveRepeat(cal, m=a.m, method=a.method, score_idx=idx),
         "timing_only": TimingOnly(),
     }
     res = simulate(world, roster, cfg, a.epochs, a.seed)

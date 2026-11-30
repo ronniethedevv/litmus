@@ -2,7 +2,8 @@
 
 Checks, each reported separately:
 1. ``h_seed``: sha256(epoch || seed || salt) equals the committed hash, same epoch and block
-2. ``miners``: the revealed responsive set hashes to the committed ``miners_hash`` (if committed)
+2. ``miners``: the revealed responsive set hashes to the committed ``miners_hash`` (D20)
+   ``config``: your mechanism parameters hash to the committed ``config_hash`` (D20)
 3. ``block_hash``: the schedule used the real hash of the randomness block (from the chain)
 4. ``derivation``: re-deriving the schedule from (seed, block hash, miners, config) reproduces
    the revealed schedule exactly, so no label, variant or assignment was edited after the fact
@@ -34,12 +35,10 @@ def verify_reveal(
 ) -> VerifyReport:
     rep = VerifyReport()
     rep.checks["h_seed"] = reveal.matches(commitment)
-    if commitment.miners_hash is not None:
-        rep.checks["miners"] = miners_hash(list(reveal.responsive_miners)) == (
-            commitment.miners_hash
-        )
-    else:
-        rep.notes.append("commitment has no miners_hash: the responsive set is not bound")
+    rep.checks["miners"] = miners_hash(list(reveal.responsive_miners)) == commitment.miners_hash
+    rep.checks["config"] = cfg.mechanism_hash() == commitment.config_hash
+    if not rep.checks["config"]:
+        rep.notes.append("your mechanism parameters differ from the validator's committed ones")
     rep.checks["block_hash"] = reveal.schedule.randomness_block_hash == chain_block_hash
     try:
         derived = build_schedule(

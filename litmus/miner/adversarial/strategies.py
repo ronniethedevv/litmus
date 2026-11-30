@@ -15,7 +15,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+import numpy as np
+
 from litmus.miner.engines.calibrate import Calibration
+from litmus.miner.engines.loglik import loglik_test
 from litmus.miner.engines.rut import rut_test
 from litmus.sim.env import BudgetExceeded, Score
 
@@ -57,6 +60,50 @@ def _rut_p(
         seed=ctx.rng.randrange(2**31),
     )
     return cal(r.z)
+
+
+def _perm_p(
+    targets: list[Score], prompts: list[int], m: int, ctx: EpochContext, cal: Calibration
+) -> float:
+    if len(targets) < 4:
+        return 0.5
+    refs = {p: ctx.ref_scores(p, m, ctx.rng) for p in set(prompts)}
+    ys = [(p, s[0]) for p in sorted(refs) for s in refs[p]]
+    r = loglik_test(
+        np.array([t[0] for t in targets]),
+        np.array(prompts),
+        np.array([v for _, v in ys]),
+        np.array([p for p, _ in ys]),
+        n_perm=200,
+        seed=ctx.rng.randrange(2**31),
+    )
+    return cal(r.z)
+
+
+@dataclass
+class LoglikAuditor:
+    """Shipped reference method (D19): distinct prompts, one sample each, paced; two-sided
+    within-prompt permutation test on mean log-likelihood vs m local reference samples."""
+
+    calibration: Calibration
+    m: int = 32
+    name: str = "honest_loglik"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        out = {}
+        dt = ctx.deadline_s / max(ctx.budget, 1)
+        for tok, probe in tasks.items():
+            prompts = ctx.rng.sample(range(ctx.n_prompts), min(ctx.budget, ctx.n_prompts))
+            got, used = [], []
+            for p in prompts:
+                try:
+                    ((s, _),) = probe.query(p, 1, dt)
+                except BudgetExceeded:
+                    break
+                got.append(s)
+                used.append(p)
+            out[tok] = _perm_p(got, used, self.m, ctx, self.calibration)
+        return out
 
 
 @dataclass
@@ -127,7 +174,8 @@ class NaiveRepeat:
 
     calibration: Calibration
     m: int = 32
-    score_idx: int = 1
+    method: str = "loglik"  # same test as the shipped honest miner (D19); "rut" also works
+    score_idx: int = 1  # RUT only
     dt: float = 2.0
     name: str = "naive_repeat"
 
@@ -142,7 +190,12 @@ class NaiveRepeat:
                 except BudgetExceeded:
                     break
                 got.append(s)
-            out[tok] = _rut_p(got, [p] * len(got), self.m, ctx, self.calibration, self.score_idx)
+            if self.method == "loglik":
+                out[tok] = _perm_p(got, [p] * len(got), self.m, ctx, self.calibration)
+            else:
+                out[tok] = _rut_p(
+                    got, [p] * len(got), self.m, ctx, self.calibration, self.score_idx
+                )
         return out
 
 

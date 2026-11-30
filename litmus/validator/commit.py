@@ -11,6 +11,7 @@ import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from litmus.config import LitmusConfig
 from litmus.protocol import Commitment, EpochSchedule, Reveal, compute_h_seed, miners_hash
 
 
@@ -25,13 +26,18 @@ class EpochSecret:
 
 
 def make_commitment(
-    epoch: int, secret: EpochSecret, randomness_block: int, responsive_miners: Sequence[str]
+    epoch: int,
+    secret: EpochSecret,
+    randomness_block: int,
+    responsive_miners: Sequence[str],
+    cfg: LitmusConfig,
 ) -> Commitment:
     return Commitment(
         epoch=epoch,
         h_seed=compute_h_seed(epoch, secret.seed, secret.salt),
         randomness_block=randomness_block,
         miners_hash=miners_hash(list(responsive_miners)),
+        config_hash=cfg.mechanism_hash(),
     )
 
 

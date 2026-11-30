@@ -35,7 +35,7 @@ def ema_lines(epoch_rows: list[dict[str, Any]], path: Path, title: str) -> None:
 
     series: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
     for r in epoch_rows:
-        name = "honest (mean of 3)" if r["strategy"] == "honest_rut" else r["strategy"]
+        name = "honest (mean of 3)" if r["strategy"].startswith("honest") else r["strategy"]
         series[name][int(r["epoch"])].append(float(r["ema"]))
     order = ["honest (mean of 3)", *sorted(k for k in series if not k.startswith("honest"))]
     fig, ax = plt.subplots(figsize=(8, 5), dpi=200)
