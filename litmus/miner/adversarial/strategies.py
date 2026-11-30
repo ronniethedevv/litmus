@@ -37,6 +37,7 @@ class EpochContext:
     peers: dict[str, list[float]] = field(default_factory=dict)  # copier input, by position
     # Simulator only: prompts with deep sample pools, where repeated queries are realistic.
     repeat_prompts: tuple[int, ...] = ()
+    epoch: int = -1
 
 
 class Strategy(Protocol):
@@ -336,4 +337,68 @@ class PacedRepeat:
                 got.append(s)
                 used.append(p)
             out[tok] = _perm_p(got, used, self.m, ctx, self.calibration)
+        return out
+
+
+@dataclass
+class CollusionRing:
+    """Shared state of colluding hotkeys run by one operator (within one epoch only)."""
+
+    epoch: int = -1
+    pool: dict[int, list[float]] = field(default_factory=dict)  # prompt -> loglik samples
+
+    def for_epoch(self, epoch: int) -> CollusionRing:
+        if epoch != self.epoch:
+            self.epoch, self.pool = epoch, {}
+        return self
+
+
+@dataclass
+class Colluder:
+    """§6 row 14 attack: hotkeys of one operator share samples. Each member audits like the
+    reference miner but adds the ring's samples from endpoints it judged honest (p < 0.3) as
+    extra references. Under D10 every task has its own substitute, so pooling across tasks
+    adds little beyond the miner's own unlimited local references."""
+
+    calibration: Calibration
+    ring: CollusionRing
+    m: int = 32
+    name: str = "colluder"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        ring = self.ring.for_epoch(ctx.epoch)
+        out = {}
+        dt = ctx.deadline_s / max(ctx.budget, 1)
+        mine: dict[str, list[tuple[int, Score]]] = {}
+        for tok, probe in tasks.items():
+            prompts = ctx.rng.sample(range(ctx.n_prompts), min(ctx.budget, ctx.n_prompts))
+            got: list[tuple[int, Score]] = []
+            for p in prompts:
+                try:
+                    ((s, _),) = probe.query(p, 1, dt)
+                except BudgetExceeded:
+                    break
+                got.append((p, s))
+            mine[tok] = got
+            if len(got) < 4:
+                out[tok] = 0.5
+                continue
+            refs = {
+                p: [r[0] for r in ctx.ref_scores(p, self.m, ctx.rng)] + ring.pool.get(p, [])
+                for p, _ in got
+            }
+            ys = [(p, v) for p in sorted(refs) for v in refs[p]]
+            r = loglik_test(
+                np.array([s[0] for _, s in got]),
+                np.array([p for p, _ in got]),
+                np.array([v for _, v in ys]),
+                np.array([p for p, _ in ys]),
+                n_perm=200,
+                seed=ctx.rng.randrange(2**31),
+            )
+            out[tok] = self.calibration(r.z)
+        for tok, got in mine.items():  # share samples from endpoints judged honest
+            if out[tok] < 0.3:
+                for p, s in got:
+                    ring.pool.setdefault(p, []).append(s[0])
         return out

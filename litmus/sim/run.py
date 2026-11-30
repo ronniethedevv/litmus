@@ -77,6 +77,7 @@ def simulate(
                 ref_scores=world.ref_scores,
                 peers=peers,
                 repeat_prompts=getattr(world, "repeat_prompts", ()),
+                epoch=epoch,
             )
             tasks: dict[str, Probe] = dict(endpoints[miner])
             verdicts[miner] = roster[miner].audit(tasks, ctx)

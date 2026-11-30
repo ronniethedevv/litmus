@@ -2,6 +2,8 @@
 the adversarial baselines lazy, random, copier, naive_repeat and timing_only."""
 
 from litmus.miner.adversarial.strategies import (
+    Colluder,
+    CollusionRing,
     Copier,
     EpochContext,
     HybridTiming,
@@ -19,6 +21,8 @@ from litmus.miner.adversarial.strategies import (
 )
 
 __all__ = [
+    "Colluder",
+    "CollusionRing",
     "Copier",
     "EpochContext",
     "HybridTiming",

@@ -15,10 +15,14 @@ from pathlib import Path
 
 from litmus.config import LitmusConfig
 from litmus.miner.adversarial import (
+    Colluder,
+    CollusionRing,
     Copier,
+    HybridTiming,
     Lazy,
     LoglikAuditor,
     NaiveRepeat,
+    PacedRepeat,
     RandomMiner,
     RutAuditor,
     TimingOnly,
@@ -43,10 +47,21 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=50)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="main")
-    ap.add_argument("--scenario", choices=["main", "sybil"], default="main")
+    ap.add_argument("--scenario", choices=["main", "sybil", "collusion"], default="main")
+    ap.add_argument(
+        "--evader-share",
+        type=float,
+        default=None,
+        help="D5 sweep: set the evader share of substituted decoys, rescaling the rest",
+    )
     ap.add_argument("--out-dir", default="results")
     a = ap.parse_args()
     cfg = LitmusConfig(_env_file=None, other_family_enabled=False)
+    if a.evader_share is not None:
+        others = {k: v for k, v in cfg.variant_mix.items() if k != "evader"}
+        scale = (1.0 - a.evader_share) / sum(others.values())
+        mix = {k: v * scale for k, v in others.items()} | {"evader": a.evader_share}
+        cfg = LitmusConfig(_env_file=None, other_family_enabled=False, variant_mix=mix)
     if a.world == "bank":
         world = BankWorld.load(
             a.banks, a.latency, cfg.perturbed_b_stds, repeat_banks=a.repeat_banks, split="sim"
@@ -69,17 +84,30 @@ def main() -> None:
         "random": RandomMiner(),
         "copier": Copier(),
         "naive_repeat": NaiveRepeat(cal, m=a.m, method=a.method, score_idx=idx),
+        "paced_repeat": PacedRepeat(cal, m=a.m),
         "timing_only": TimingOnly(),
+        "hybrid_timing": HybridTiming(cal, m=a.m),
     }
     if a.scenario == "main":
         roster = {"honest_a": honest(), "honest_b": honest(), "honest_c": honest(), **gamers}
-    else:  # §6 row 4: one operator runs 3 hotkeys with the same honest method as a solo miner
+    elif a.scenario == "sybil":  # §6 row 4: one operator, 3 hotkeys, same method as a solo miner
         roster = {"op_1": honest(), "op_2": honest(), "op_3": honest(), "solo": honest(), **gamers}
+    else:  # §6 row 14: two colluding hotkeys share samples within each epoch
+        ring = CollusionRing()
+        roster = {
+            "col_a": Colluder(cal, ring, m=a.m),
+            "col_b": Colluder(cal, ring, m=a.m),
+            "solo_a": honest(),
+            "solo_b": honest(),
+            "lazy": Lazy(),
+        }
     res = simulate(world, roster, cfg, a.epochs, a.seed)
     summ = summarise(res)
     meta = {
         "SIMULATED": True,
         "method": a.method,
+        "scenario": a.scenario,
+        "evader_share": a.evader_share,
         "world": a.world,
         "seed": a.seed,
         "epochs": a.epochs,
