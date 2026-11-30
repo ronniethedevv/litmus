@@ -31,8 +31,8 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | P1-T04 | Evader (spec §2.3) and latency_masked variants | Tests: repeated prompt → honest; normal traffic → substitute; masked latency within ±15% of honest | done |
 | P1-T05 | Gateway: opaque per-miner tokens, budget with 429, response normalisation | Test: the same decoy gets different tokens for different miners; the 121st request returns 429 | done |
 | P1-T06 | **Leak test:** an automated script that tries to classify the variant from fields constant by design: headers, IDs, `model`, system fingerprint, prompt-token usage, error bodies (D7) | Classifier is at chance (report the accuracy and CI in results/) | done |
-| P1-T07 | Reference miner engine: Hamming-MMD MET, stealthy prompt pool and pacing, calibration fitted on a local sim | Offline: AUROC vs honest/substituted decoys reported in results/ (no target; report what we get) | todo |
-| P1-T08 | Adversarial miners: lazy, random, copier, naive_repeat, timing_only | Each runs in the sim | todo |
+| P1-T07 | Reference miner engine: Hamming-MMD MET, stealthy prompt pool and pacing, calibration fitted on a local sim | Offline: AUROC vs honest/substituted decoys reported in results/ (no target; report what we get) | doing |
+| P1-T08 | Adversarial miners: lazy, random, copier, naive_repeat, timing_only | Each runs in the sim | done |
 | P1-T09 | `sim/run.py`: N miners × E epochs, outputs per-epoch skill, EMA and weights as CSV + PNG | 50-epoch run committed to results/; honest > naive_repeat and honest > timing_only on masked decoys (no order between those two); lazy/random/copier ≈ 0; test: a uniformly random miner ends at ≈ 0 after 50 epochs (D3); check the provisional evader burst, benchmark list and variant mix (D5) | todo |
 | P1-T10 | Commitment and reveal, plus `verify_schedule.py` for miners | Test: tampering with the schedule fails verification | todo |
 

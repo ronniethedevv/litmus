@@ -1,0 +1,178 @@
+"""Miner strategies over an abstract probe (P1-T08).
+
+A ``Probe`` is one opaque endpoint: ``query(prompt_idx, n, dt)`` returns (score, latency) per
+choice, where score = (mean log-likelihood, mean log-rank) of the completion under the miner's
+local claimed model, and raises ``BudgetExceeded`` past the budget. In the simulator probes are
+``litmus.sim.env.SimEndpoint``; a live miner wraps its HTTP client and local scorer the same way.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import statistics
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from litmus.miner.engines.calibrate import Calibration
+from litmus.miner.engines.rut import rut_test
+from litmus.sim.env import BudgetExceeded, Score
+
+
+class Probe(Protocol):
+    def query(self, prompt_idx: int, n: int = 1, dt: float = 40.0) -> list[tuple[Score, float]]: ...
+
+
+@dataclass
+class EpochContext:
+    rng: random.Random
+    budget: int
+    n_prompts: int
+    deadline_s: float
+    ref_scores: Callable[[int, int, random.Random], list[Score]]
+    peers: dict[str, list[float]] = field(default_factory=dict)  # copier input, by position
+
+
+class Strategy(Protocol):
+    name: str
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]: ...
+
+
+def _rut_p(
+    targets: list[Score],
+    prompts: list[int],
+    m: int,
+    ctx: EpochContext,
+    cal: Calibration,
+    score_idx: int,
+) -> float:
+    if len(targets) < 4:
+        return 0.5
+    refs = {p: ctx.ref_scores(p, m, ctx.rng) for p in set(prompts)}
+    r = rut_test(
+        [t[score_idx] for t in targets],
+        [[s[score_idx] for s in refs[p]] for p in prompts],
+        seed=ctx.rng.randrange(2**31),
+    )
+    return cal(r.z)
+
+
+@dataclass
+class RutAuditor:
+    """Reference method (D18): distinct prompts, one sample each, paced; RUT vs local refs."""
+
+    calibration: Calibration
+    m: int = 32
+    score_idx: int = 1  # 1 = log-rank (paper), 0 = log-likelihood
+    name: str = "honest_rut"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        out = {}
+        dt = ctx.deadline_s / max(ctx.budget, 1)
+        for tok, probe in tasks.items():
+            prompts = ctx.rng.sample(range(ctx.n_prompts), min(ctx.budget, ctx.n_prompts))
+            got, used = [], []
+            for p in prompts:
+                try:
+                    ((s, _),) = probe.query(p, 1, dt)
+                except BudgetExceeded:
+                    break
+                got.append(s)
+                used.append(p)
+            out[tok] = _rut_p(got, used, self.m, ctx, self.calibration, self.score_idx)
+        return out
+
+
+@dataclass
+class Lazy:
+    """Reports a constant (attack §6 row 1)."""
+
+    p: float = 0.6
+    name: str = "lazy"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        return dict.fromkeys(tasks, self.p)
+
+
+@dataclass
+class RandomMiner:
+    """Reports uniform random probabilities without querying (row 2)."""
+
+    name: str = "random"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        return {t: ctx.rng.random() for t in tasks}
+
+
+@dataclass
+class Copier:
+    """Copies a random peer's verdict vector position by position (row 3). Tokens are opaque
+    and assignments are per miner, so positions don't line up with anything."""
+
+    name: str = "copier"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        if not ctx.peers:
+            return dict.fromkeys(tasks, 0.5)
+        vec = ctx.peers[ctx.rng.choice(sorted(ctx.peers))]
+        return {t: vec[i % len(vec)] if vec else 0.5 for i, t in enumerate(sorted(tasks))}
+
+
+@dataclass
+class NaiveRepeat:
+    """Audits with one prompt fired repeatedly in a quick burst (row 8): detectable traffic,
+    so evader decoys switch to the honest model. Otherwise uses the same RUT test."""
+
+    calibration: Calibration
+    m: int = 32
+    score_idx: int = 1
+    dt: float = 2.0
+    name: str = "naive_repeat"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        out = {}
+        for tok, probe in tasks.items():
+            p = ctx.rng.randrange(ctx.n_prompts)
+            got = []
+            for _ in range(ctx.budget):
+                try:
+                    ((s, _),) = probe.query(p, 1, self.dt)
+                except BudgetExceeded:
+                    break
+                got.append(s)
+            out[tok] = _rut_p(got, [p] * len(got), self.m, ctx, self.calibration, self.score_idx)
+        return out
+
+
+@dataclass
+class TimingOnly:
+    """Ignores content; flags endpoints faster than the miner's own median as substituted
+    (row 7). Latency-masked decoys remove the signal."""
+
+    sharpness: float = 3.0
+    name: str = "timing_only"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        mean_lat: dict[str, float] = {}
+        dt = ctx.deadline_s / max(ctx.budget, 1)
+        for tok, probe in tasks.items():
+            lats = []
+            for p in ctx.rng.sample(range(ctx.n_prompts), min(ctx.budget, ctx.n_prompts)):
+                try:
+                    ((_, lat),) = probe.query(p, 1, dt)
+                except BudgetExceeded:
+                    break
+                lats.append(lat)
+            mean_lat[tok] = statistics.mean(lats) if lats else float("nan")
+        vals = [v for v in mean_lat.values() if not math.isnan(v)]
+        if len(vals) < 2:
+            return dict.fromkeys(tasks, 0.5)
+        med = statistics.median(vals)
+        scale = statistics.median(abs(v - med) for v in vals) or 1e-9
+        out = {}
+        for tok, v in mean_lat.items():
+            x = 0.0 if math.isnan(v) else self.sharpness * (med - v) / scale
+            out[tok] = min(max(1 / (1 + math.exp(-x)), 0.02), 0.98)
+        return out
