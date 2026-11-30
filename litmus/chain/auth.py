@@ -130,3 +130,48 @@ def sign_request(
         nonce_ns=nonce_ns if nonce_ns is not None else time.time_ns(),
     )
     return headers
+
+
+def sign_response(signer: Any, *, path: str, body: bytes, receiver_ss58: str) -> dict[str, str]:
+    """Miner side: sign a response body for the validator that asked (method "RESPONSE"),
+    so verdicts can't be forged or altered in transit."""
+    return sign_request(
+        signer, method="RESPONSE", path=path, body=body, receiver_ss58=receiver_ss58
+    )
+
+
+def verify_response(
+    headers: Mapping[str, str],
+    body: bytes,
+    *,
+    path: str,
+    self_hotkey_ss58: str,
+    expected_sender: str,
+    nonces: Any | None = None,
+) -> None:
+    """Validator side: the response must be signed by ``expected_sender`` for us."""
+    try:
+        caller = bt.http_auth.verify(
+            headers,
+            body,
+            method="RESPONSE",
+            path=path,
+            self_hotkey_ss58=self_hotkey_ss58,
+            expected_crypto_type=bt.CRYPTO_SR25519,
+            require_receiver=True,
+            nonce_store=nonces or bt.http_auth.InMemoryNonceStore(),
+        )
+    except bt.http_auth.AuthError as e:
+        raise AuthFailure(401, type(e).__name__) from None
+    if caller.hotkey_ss58 != expected_sender:
+        raise AuthFailure(401, "response signed by an unexpected hotkey")
+
+
+def fastapi_authenticator(authn: RequestAuthenticator) -> Any:
+    """Adapter for litmus.miner.server: async (request, require_validator) -> caller hotkey."""
+
+    async def authenticate(request: Request, require_validator: bool) -> str:
+        caller = await authn.verify_request(request, require_validator=require_validator)
+        return str(caller.hotkey_ss58)
+
+    return authenticate

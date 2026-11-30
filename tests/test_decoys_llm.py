@@ -186,3 +186,44 @@ def test_row13_exact_match_is_impossible_through_the_gateway(tmp_path: Path) -> 
         got = [asyncio.run(ask(p)) for _ in range(2)]
         matches += sum(g == cached for g in got)
     assert matches <= 1  # sampled at T >= 0.7, top_p = 1: greedy matches are rare
+
+
+def test_live_auditor_scores_real_model_text(tmp_path: Path) -> None:
+    """Real scoring path of the live miner: RefCache.with_scores + text_scorer + LiveAuditor."""
+    pytest.importorskip("llama_cpp")
+    import asyncio
+    import random as _r
+
+    from litmus.miner.engines.calibrate import Calibration
+    from litmus.miner.engines.live import LiveAuditor, text_scorer
+    from litmus.miner.engines.loglik import LoglikScorer
+    from litmus.miner.engines.ref_cache import RefCache
+    from litmus.protocol import AuditTask
+
+    scorer = LoglikScorer(str(Q8), temperature=0.7)
+    prompts = PROMPTS
+    cache = RefCache(prompts=prompts, temperature=0.7, max_tokens=24)
+    rng = _r.Random(0)
+    cache.samples = {
+        p: [[rng.randrange(1000, 5000) for _ in range(8)] for _ in range(4)] for p in prompts
+    }
+    cache.with_scores(scorer.score)
+    assert all(len(v) == 4 and all(x < 0 for x in v) for v in cache.ll.values())
+    score = text_scorer(scorer)
+    fluent = score(prompts[0], "The sky looks blue because air scatters blue light most.")
+    garbage = score(prompts[0], "zx qq lighthouse banana 77 ##")
+    assert fluent > garbage  # fluent text is more likely under the model
+
+    async def q(prompt: str) -> str:
+        return "The sky looks blue because air scatters blue light most."
+
+    aud = LiveAuditor(cache, score, Calibration(a=-1.9, b=1.16), burst_limit=4, m=4, seed=0)
+    task = AuditTask(
+        token="t" * 20, endpoint_url="http://x", claimed_model="m", budget_b=4, max_tokens=24
+    )
+
+    async def no_sleep(s: float) -> None:
+        return None
+
+    v = asyncio.run(aud.audit(task, q, window_s=600, sleep=no_sleep, clock=lambda: 0.0))
+    assert v.n_queries == 4 and 0.0 <= v.p_substituted <= 1.0

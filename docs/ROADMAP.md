@@ -44,7 +44,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
 | P2-T01 | `chain/auth.py`: btauth/1 sign/verify wrappers, nonce and replay store, caller policy (registered, plus validator permit for /audit) | Tests: unsigned → 401, wrong receiver → 401, tampered body → 401, replay → 401, non-validator caller → 403 | done |
-| P2-T02 | Miner server: POST /audit (signed), runs the engine asynchronously, returns signed verdicts | Local end-to-end with fake keys | todo |
+| P2-T02 | Miner server: POST /audit (signed), runs the engine asynchronously, returns signed verdicts | Local end-to-end with fake keys | done |
 | P2-T03 | Validator loop wired to the metagraph (miner discovery via published endpoints) and `set_weights` | Dry-run mode prints the weights it would set | todo |
 | P2-T04 | Try a localnet (`localnet.sh` from the local-development guide). If it can't run in the cloud session or the VPS within half a day, skip to Phase 3 and record why | Either a localnet epoch completes, or a documented skip | todo |
 | P2-T05 | docker-compose: validator+decoys+gateway, 5 miners (3 honest variants with different prompt pools/seeds, 1 naive_repeat, 1 lazy) | `docker compose up` runs a full offline epoch with chain calls stubbed | todo |
