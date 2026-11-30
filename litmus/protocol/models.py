@@ -180,12 +180,20 @@ def compute_h_seed(epoch: int, seed: bytes, salt: bytes) -> str:
     return hashlib.sha256(epoch.to_bytes(8, "big") + seed + salt).hexdigest()
 
 
+def miners_hash(miners: tuple[str, ...] | list[str]) -> str:
+    """sha256 of the canonical JSON of the sorted responsive-miner set (P1-T10 proposal)."""
+    return hashlib.sha256(canonical_json(sorted(set(miners))).encode()).hexdigest()
+
+
 class Commitment(_Frozen):
-    """Published on-chain before the epoch's randomness block (D11)."""
+    """Published on-chain before the epoch's randomness block (D11). ``miners_hash`` commits
+    the responsive-miner set the schedule is derived from (proposed in P1-T10; enforced when
+    present)."""
 
     epoch: int = Field(ge=0)
     h_seed: Hex32
     randomness_block: int = Field(ge=0)
+    miners_hash: Hex32 | None = None
 
 
 class Reveal(_Frozen):
@@ -195,6 +203,7 @@ class Reveal(_Frozen):
     seed: Hex32
     salt: Hex32
     schedule: EpochSchedule
+    responsive_miners: tuple[str, ...] = ()  # the set the schedule was derived from
 
     @model_validator(mode="after")
     def _epochs_match(self) -> Self:

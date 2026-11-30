@@ -1,0 +1,138 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from litmus.config import LitmusConfig
+from litmus.protocol import EpochSchedule, Reveal, Variant
+from litmus.scoring import raw_skill
+from litmus.validator.assign import build_schedule
+from litmus.validator.commit import EpochSecret, make_commitment, make_reveal
+from litmus.validator.verify import own_skill, verify_reveal
+
+CFG = LitmusConfig(_env_file=None, other_family_enabled=False)
+MINERS = [f"5Miner{i:02d}" for i in range(8)]
+BLOCK, BH = 1234, "0xchainhash1234"
+SECRET = EpochSecret(seed=bytes(range(32)), salt=bytes(range(32, 64)))
+
+
+def _epoch():
+    c = make_commitment(3, SECRET, BLOCK, MINERS)
+    s = build_schedule(
+        epoch=3,
+        seed=SECRET.seed,
+        randomness_block=BLOCK,
+        block_hash=BH,
+        responsive_miners=MINERS,
+        cfg=CFG,
+    )
+    return c, s, make_reveal(3, SECRET, s, MINERS)
+
+
+def _tampered(s: EpochSchedule) -> EpochSchedule:
+    d = s.model_dump()
+    for e in d["entries"]:
+        if e["variant"] == Variant.HONEST:  # relabel one honest decoy as substituted
+            e.update(variant=Variant.QUANTIZED, lora_seed=1)
+            break
+    return EpochSchedule.model_validate(d)
+
+
+def test_honest_reveal_passes_every_check() -> None:
+    c, _, r = _epoch()
+    rep = verify_reveal(c, r, chain_block_hash=BH, cfg=CFG)
+    assert rep.ok and set(rep.checks) == {"h_seed", "miners", "block_hash", "derivation"}
+
+
+def test_tampered_schedule_fails_derivation() -> None:
+    c, s, r = _epoch()
+    bad = r.model_copy(update={"schedule": _tampered(s)})
+    rep = verify_reveal(c, bad, chain_block_hash=BH, cfg=CFG)
+    assert not rep.ok and rep.checks["derivation"] is False
+    assert rep.checks["h_seed"] and rep.checks["block_hash"] and rep.checks["miners"]
+
+
+def test_wrong_seed_wrong_block_hash_and_changed_miner_set_fail() -> None:
+    c, s, r = _epoch()
+    other = EpochSecret(seed=bytes(32), salt=SECRET.salt)
+    assert not verify_reveal(
+        c, make_reveal(3, other, s, MINERS), chain_block_hash=BH, cfg=CFG
+    ).checks["h_seed"]
+    rep = verify_reveal(c, r, chain_block_hash="0xreal-hash-differs", cfg=CFG)
+    assert not rep.checks["block_hash"] and not rep.checks["derivation"]
+    grind = [*MINERS, "5DummyHotkey"]  # validator adds a hotkey after seeing the randomness
+    s2 = build_schedule(
+        epoch=3,
+        seed=SECRET.seed,
+        randomness_block=BLOCK,
+        block_hash=BH,
+        responsive_miners=grind,
+        cfg=CFG,
+    )
+    rep = verify_reveal(c, make_reveal(3, SECRET, s2, grind), chain_block_hash=BH, cfg=CFG)
+    assert rep.checks["miners"] is False and rep.checks["derivation"] is True
+    no_mh = c.model_copy(update={"miners_hash": None})
+    rep = verify_reveal(no_mh, r, chain_block_hash=BH, cfg=CFG)
+    assert rep.ok and "miners" not in rep.checks and rep.notes
+
+
+def test_malformed_reveal_fails_cleanly() -> None:
+    c, s, r = _epoch()
+    bad = Reveal(epoch=3, seed=r.seed, salt=r.salt, schedule=s, responsive_miners=())
+    rep = verify_reveal(c, bad, chain_block_hash=BH, cfg=CFG)
+    assert not rep.ok
+
+
+def test_own_skill_matches_scoring() -> None:
+    _, s, r = _epoch()
+    m = s.audited_miners[0]
+    entries = s.entries_for(m)
+    verdicts = {e.token: 0.8 if e.label else 0.2 for e in entries}
+    expected = raw_skill(
+        [int(e.label or 0) for e in entries],
+        [verdicts[e.token] for e in entries],
+        CFG.clip_lo,
+        CFG.clip_hi,
+    )
+    assert own_skill(r, m, verdicts, CFG) == expected
+    unaudited = next(x for x in MINERS if x not in s.audited_miners)
+    assert own_skill(r, unaudited, {}, CFG) is None
+
+
+def test_cli(tmp_path: Path) -> None:
+    c, s, r = _epoch()
+    (tmp_path / "c.json").write_text(c.model_dump_json())
+    (tmp_path / "r.json").write_text(r.model_dump_json())
+    (tmp_path / "t.json").write_text(
+        r.model_copy(update={"schedule": _tampered(s)}).model_dump_json()
+    )
+    m = s.audited_miners[0]
+    (tmp_path / "v.json").write_text(json.dumps({e.token: 0.7 for e in s.entries_for(m)}))
+
+    def run(rev: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [
+                sys.executable,
+                "scripts/verify_schedule.py",
+                "--commitment",
+                str(tmp_path / "c.json"),
+                "--reveal",
+                str(tmp_path / rev),
+                "--block-hash",
+                BH,
+                "--hotkey",
+                m,
+                "--verdicts",
+                str(tmp_path / "v.json"),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+            env={"PATH": "/usr/bin", "LITMUS_OTHER_FAMILY_ENABLED": "false"},
+        )
+
+    ok = run("r.json")
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert "PASS  derivation" in ok.stdout and "your raw skill" in ok.stdout
+    bad = run("t.json")
+    assert bad.returncode == 1 and "FAIL  derivation" in bad.stdout

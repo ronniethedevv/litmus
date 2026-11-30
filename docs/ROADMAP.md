@@ -34,7 +34,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | P1-T07 | Reference miner engine: Hamming-MMD MET, stealthy prompt pool and pacing, calibration fitted on a local sim | Offline: AUROC vs honest/substituted decoys reported in results/ (no target; report what we get) | doing |
 | P1-T08 | Adversarial miners: lazy, random, copier, naive_repeat, timing_only | Each runs in the sim | done |
 | P1-T09 | `sim/run.py`: N miners × E epochs, outputs per-epoch skill, EMA and weights as CSV + PNG | 50-epoch run committed to results/; honest > naive_repeat and honest > timing_only on masked decoys (no order between those two); lazy/random/copier ≈ 0; test: a uniformly random miner ends at ≈ 0 after 50 epochs (D3); check the provisional evader burst, benchmark list and variant mix (D5) | doing |
-| P1-T10 | Commitment and reveal, plus `verify_schedule.py` for miners | Test: tampering with the schedule fails verification | todo |
+| P1-T10 | Commitment and reveal, plus `verify_schedule.py` for miners | Test: tampering with the schedule fails verification | done |
 
 **Gate 1:** the sim results match spec §6 predictions; the reviewer subagent's attack pass is logged. Approval.
 
