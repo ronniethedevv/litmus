@@ -102,3 +102,70 @@ def text_scorer(scorer: object) -> ScoreText:
         return float(scorer.score(prompt, [int(t) for t in toks]))  # type: ignore[attr-defined]
 
     return score
+
+
+class LazyAuditor:
+    """Baseline gamer for demos (§6 row 1): reports a constant without querying."""
+
+    def __init__(self, p: float = 0.6) -> None:
+        self.p = p
+
+    async def audit(
+        self,
+        task: AuditTask,
+        query: Query,
+        *,
+        window_s: float,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> AuditVerdict:
+        return AuditVerdict(
+            token=task.token, p_substituted=self.p, n_queries=0, method="lazy constant"
+        )
+
+
+class NaiveRepeatAuditor(LiveAuditor):
+    """Baseline gamer for demos (§6 row 8): one prompt fired repeatedly in a quick burst,
+    which the evader detects. Same likelihood test otherwise."""
+
+    async def audit(
+        self,
+        task: AuditTask,
+        query: Query,
+        *,
+        window_s: float,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> AuditVerdict:
+        pool = [p for p in self.cache.prompts if len(self.cache.ll.get(p, [])) >= self.m]
+        prompt = self.rng.choice(pool)
+        got, sent = [], 0
+        for _ in range(task.budget_b):
+            await sleep(2.0)
+            sent += 1
+            try:
+                got.append(self.score(prompt, await query(prompt)))
+            except Exception:
+                continue
+        if len(got) < MIN_SAMPLES:
+            return AuditVerdict(
+                token=task.token,
+                p_substituted=0.5,
+                n_queries=sent,
+                method="naive-repeat: too few samples",
+            )
+        refs = self.cache.ll[prompt][: self.m]
+        r = loglik_test(
+            np.array(got),
+            np.zeros(len(got), dtype=int),
+            np.array(refs),
+            np.zeros(len(refs), dtype=int),
+            n_perm=self.n_perm,
+            seed=self.rng.randrange(2**31),
+        )
+        return AuditVerdict(
+            token=task.token,
+            p_substituted=self.cal(r.z),
+            n_queries=sent,
+            method=f"naive-repeat z={r.z:.2f}",
+        )

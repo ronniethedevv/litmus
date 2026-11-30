@@ -1,0 +1,39 @@
+# P2-T05: one offline epoch with the chain stubbed (dev keys, fake model engine).
+#   docker compose up --build --abort-on-container-exit --exit-code-from validator
+# Short smoke timings via env: 3-minute epoch, budget 4, 3 decoys per miner.
+x-smoke-env: &smoke
+  LITMUS_AUDIT_DEADLINE_S: "180"
+  LITMUS_BUDGET_B: "4"
+  LITMUS_K_DECOYS: "3"
+
+x-miner: &miner
+  image: litmus:dev
+  environment: *smoke
+
+services:
+  validator:
+    image: litmus:dev
+    build: .
+    environment: *smoke
+    command: >
+      litmus.apps.validator --signer //Alice --port 8100 --public-url http://validator:8100
+      --engine fake --block-s 0.5 --poll-s 5 --db /tmp/validator.sqlite
+      --miners //HonestA=http://honest_a:8091,//HonestB=http://honest_b:8091,//HonestC=http://honest_c:8091,//NaiveRepeat=http://naive:8091,//Lazy=http://lazy:8091
+    depends_on: [honest_a, honest_b, honest_c, naive, lazy]
+  honest_a:
+    <<: *miner
+    command: litmus.apps.miner --signer //HonestA --engine fake --validators //Alice --seed 1
+  honest_b:
+    <<: *miner
+    command: litmus.apps.miner --signer //HonestB --engine fake --validators //Alice --seed 2
+  honest_c:
+    <<: *miner
+    command: litmus.apps.miner --signer //HonestC --engine fake --validators //Alice --seed 3
+  naive:
+    <<: *miner
+    command: >
+      litmus.apps.miner --signer //NaiveRepeat --engine fake --validators //Alice
+      --strategy naive_repeat --seed 4
+  lazy:
+    <<: *miner
+    command: litmus.apps.miner --signer //Lazy --engine fake --validators //Alice --strategy lazy

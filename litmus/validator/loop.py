@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -53,7 +53,7 @@ class MinerTransport(Protocol):
 
 
 # Sets up the decoy farm + gateway for the schedule; returns each audited miner's tasks.
-LoadEpoch = Callable[[EpochSchedule], dict[str, Sequence[AuditTask]]]
+LoadEpoch = Callable[[EpochSchedule], Mapping[str, Sequence[AuditTask]]]
 
 
 @dataclass

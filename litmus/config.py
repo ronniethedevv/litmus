@@ -96,7 +96,7 @@ class LitmusConfig(BaseSettings):
         "evader": 0.35,
         "other_family": 0.08125,
     }
-    other_family_enabled: bool = True
+    other_family_enabled: bool = False  # no other-family model built yet (spec §2.1: optional)
     benchmark_hashes_path: str | None = "data/benchmark_hashes.txt"  # D5/D23
     # D23: evader thresholds drawn secretly per epoch from these committed ranges
     evader_repeat_r_choices: tuple[int, ...] = (2, 3, 4)
