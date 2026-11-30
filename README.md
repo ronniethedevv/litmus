@@ -35,7 +35,7 @@ pytest -q -m "not llm"      # fast suite
 pytest -q                   # also the real-model tests (scripts/fetch_models.sh first)
 ```
 
-**4. Testnet** (coming in Phase 3): register a miner against our NetUID. Test TAO comes from the Bittensor Discord testnet channel, and the full btcli steps are in [`scripts/deploy/COMMANDS.md`](scripts/deploy/COMMANDS.md).
+**4. Mine on testnet** (NetUID in Phase 3): follow [`docs/MINING.md`](docs/MINING.md). Test TAO comes from the Bittensor Discord testnet channel; every btcli step is also in [`scripts/deploy/COMMANDS.md`](scripts/deploy/COMMANDS.md).
 
 ---
 

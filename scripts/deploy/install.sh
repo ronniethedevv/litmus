@@ -2,6 +2,7 @@
 # Litmus VPS install (P3-T01). Ubuntu 24.04, x86-64, CPU only. Safe to re-run.
 #   bash scripts/deploy/install.sh            # everything, including the 1.9 GB model download
 #   bash scripts/deploy/install.sh --no-models
+#   bash scripts/deploy/install.sh --miner       # miner only: skips the validator's FP16 model
 # Installs: system packages and NTP, uv, a Python 3.12 venv in .venv with Litmus + bittensor
 # v11 + llama-cpp-python (prebuilt CPU wheel; only that one package comes from the wheel
 # index), and the model files. Wallets: scripts/deploy/wallets.sh. Never mainnet keys.
@@ -10,9 +11,11 @@ cd "$(dirname "$0")/../.."
 LLAMA_VERSION=0.3.38
 LLAMA_INDEX=https://abetlen.github.io/llama-cpp-python/whl/cpu
 MODELS=1
+FP16=--with-fp16
 for arg in "$@"; do
   case "$arg" in
     --no-models) MODELS=0 ;;
+    --miner) FP16="" ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -54,7 +57,7 @@ btcli --version
 
 if [ "$MODELS" = 1 ]; then
   step "models (claimed model Q8_0 + FP16 for the validator's secret quant mixes)"
-  bash scripts/fetch_models.sh --with-fp16
+  bash scripts/fetch_models.sh $FP16
 fi
 
 step "done"
