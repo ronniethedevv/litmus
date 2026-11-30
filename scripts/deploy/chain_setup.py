@@ -1,0 +1,237 @@
+"""Testnet subnet setup for Litmus (P3-T02/T03). Wraps btcli; every step is re-run safe.
+
+  python scripts/deploy/chain_setup.py <step> [--dry-run]
+
+Steps, in order:
+  create      create the subnet (owner = hotkey "default"); records the NetUID in
+              ~/.litmus/netuid
+  start       activate emissions (start call; only once the chain allows it, can't be undone)
+  register    burn-register the validator and miner1..miner5 hotkeys
+  stake       stake TAO on the validator hotkey (validator permit)
+  serve       publish the validator gateway and the miners' ip:port on chain
+  status      show what is registered, served and permitted (read-only)
+  all         register, stake, serve, status (after create and start)
+
+--dry-run previews every transaction with btcli's own --dry-run (nothing is sent).
+The coldkey password comes from ~/.litmus/coldkey.pw (scripts/deploy/wallets.sh).
+Testnet only: the network is hard-coded to "test".
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+NETWORK = "test"
+HOME = Path.home() / ".litmus"
+WALLET = os.environ.get("LITMUS_WALLET", "litmus-owner")
+PW_FILE = HOME / "coldkey.pw"
+NETUID_FILE = HOME / "netuid"
+VALIDATOR_PORT = 8100
+MINERS = {f"miner{i}": 8090 + i for i in range(1, 6)}  # miner1 -> 8091 ... miner5 -> 8095
+NEURONS = ["validator", *MINERS]
+
+
+def btcli(*args: str, dry: bool, password: bool = True, tx: bool = True) -> dict | list | None:
+    cmd = ["btcli", *args, "-w", WALLET, "-n", NETWORK, "--json"]
+    if tx:
+        cmd.append("-y")  # transactions only; read commands reject it
+    if password and PW_FILE.exists():
+        cmd += ["--wallet-password-file", str(PW_FILE)]
+    if dry:
+        cmd.append("--dry-run")
+    print("$", " ".join("<password file>" if c == str(PW_FILE) else c for c in cmd), flush=True)
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    out = r.stdout.strip()
+    try:
+        data = json.loads(out) if out else None
+    except json.JSONDecodeError:
+        data = None
+    if r.returncode != 0:
+        sys.exit(f"btcli failed ({r.returncode}):\n{out}\n{r.stderr.strip()}")
+    if isinstance(data, dict) and data.get("violations"):
+        sys.exit(f"btcli refused: {data['violations']}")
+    return data
+
+
+def client():
+    import bittensor as bt
+
+    return bt.Subtensor(NETWORK)
+
+
+def wallet(hotkey: str):
+    import bittensor as bt
+
+    return bt.Wallet(WALLET, hotkey)
+
+
+def metagraph(n: int):
+    import asyncio
+
+    import bittensor as bt
+
+    async def fetch():
+        async with bt.Subtensor(NETWORK) as ac:
+            return await bt.metagraph.fetch(ac, n, commitments=False)
+
+    return asyncio.run(fetch())
+
+
+def owner_hotkey(c, netuid: int) -> str | None:  # c kept for call-site symmetry
+    hk = getattr(metagraph(netuid), "owner_hotkey", None)
+    return str(hk) if hk else None
+
+
+def netuid() -> int:
+    if not NETUID_FILE.exists():
+        sys.exit("no NetUID yet: run the 'create' step first")
+    return int(NETUID_FILE.read_text().strip())
+
+
+def public_ip() -> str:
+    ip = os.environ.get("LITMUS_PUBLIC_IP", "")
+    if not ip and (HOME / "public_ip").exists():
+        ip = (HOME / "public_ip").read_text().strip()
+    if not ip:
+        sys.exit("set the VPS public IP first: echo <IP> > ~/.litmus/public_ip")
+    return ip
+
+
+def step_create(dry: bool) -> None:
+    c = client()
+    owner = wallet("default").hotkey.ss58_address
+    if NETUID_FILE.exists():
+        n = netuid()
+        print(f"already created: NetUID {n} (owner hotkey {owner_hotkey(c, n)})")
+        return
+    cost = float(c.read("subnet_registration_cost").tao)
+    bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
+    print(f"subnet creation now costs τ{cost:.4f}; coldkey balance τ{bal:.4f}")
+    if bal < cost and not dry:
+        sys.exit("not enough test TAO yet")
+    before = {int(getattr(s, "netuid", s)) for s in c.read("subnets")}
+    btcli("subnets", "create", "-H", "default", dry=dry)
+    if dry:
+        return
+    c = client()
+    new = [int(getattr(s, "netuid", s)) for s in c.read("subnets")]
+    mine = [n for n in new if n not in before and owner_hotkey(c, n) == owner]
+    if len(mine) != 1:
+        sys.exit(f"couldn't identify the new subnet (candidates {mine}); check btcli output")
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    NETUID_FILE.write_text(f"{mine[0]}\n")
+    print(f"\nNetUID {mine[0]} (saved to {NETUID_FILE}). Record it in docs/PROGRESS.md.")
+
+
+def step_start(dry: bool) -> None:
+    n = netuid()
+    info = btcli("hparams", "check-start", "--netuid", str(n), dry=False, password=False, tx=False)
+    print(json.dumps(info, indent=2))
+    if isinstance(info, dict) and info.get("current_block", 0) < info.get(
+        "earliest_start_block", 0
+    ):
+        wait = (info["earliest_start_block"] - info["current_block"]) * 12 / 3600
+        sys.exit(f"too early: the chain allows the start call in about {wait:.1f} h")
+    btcli("hparams", "start", "--netuid", str(n), dry=dry)
+
+
+def registered(c, n: int) -> dict[str, int]:
+    return {str(x.hotkey): int(x.uid) for x in c.read("neurons", netuid=n)}
+
+
+def step_register(dry: bool) -> None:
+    n, c = netuid(), client()
+    reg = registered(c, n)
+    for hk in NEURONS:
+        ss = wallet(hk).hotkey.ss58_address
+        if ss in reg:
+            print(f"{hk}: already uid {reg[ss]}")
+            continue
+        btcli("subnets", "register", "--netuid", str(n), "-H", hk, dry=dry)
+
+
+def step_stake(dry: bool, amount: float) -> None:
+    n = netuid()
+    btcli(
+        "stake",
+        "add",
+        "--netuid",
+        str(n),
+        "--hotkey",
+        "validator",
+        "--amount-tao",
+        str(amount),
+        dry=dry,
+    )
+
+
+def step_serve(dry: bool) -> None:
+    n, ip = netuid(), public_ip()
+    for hk, port in [("validator", VALIDATOR_PORT), *MINERS.items()]:
+        btcli(
+            "tx",
+            "serve-axon",
+            "--netuid",
+            str(n),
+            "--ip",
+            ip,
+            "--port",
+            str(port),
+            "-H",
+            hk,
+            dry=dry,
+            password=False,
+        )
+
+
+def step_status() -> None:
+    n = netuid()
+    mg = metagraph(n)
+    names = {wallet(h).hotkey.ss58_address: h for h in ["default", *NEURONS]}
+    c = client()
+    print(f"NetUID {n}, owner hotkey {mg.owner_hotkey}, block {c.block}")
+    print(f"{'name':10s} {'uid':>4s} {'permit':>6s} {'axon':22s} hotkey")
+    seen = set()
+    for x in mg.neurons:
+        name = names.get(str(x.hotkey), "-")
+        seen.add(name)
+        print(
+            f"{name:10s} {int(x.uid):4d} {bool(x.validator_permit)!s:>6s} "
+            f"{x.axon or '-'!s:22s} {x.hotkey}"
+        )
+    missing = [h for h in NEURONS if h not in seen]
+    print("not registered yet:", missing or "none")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument(
+        "step", choices=["create", "start", "register", "stake", "serve", "status", "all"]
+    )
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--stake-tao", type=float, default=2.0)
+    a = ap.parse_args()
+    if not PW_FILE.exists() and not a.dry_run and a.step not in ("status", "serve"):
+        sys.exit(f"{PW_FILE} missing: run scripts/deploy/wallets.sh first")
+    steps = {
+        "create": lambda: step_create(a.dry_run),
+        "start": lambda: step_start(a.dry_run),
+        "register": lambda: step_register(a.dry_run),
+        "stake": lambda: step_stake(a.dry_run, a.stake_tao),
+        "serve": lambda: step_serve(a.dry_run),
+        "status": step_status,
+    }
+    if a.step == "all":
+        for s in ("register", "stake", "serve", "status"):
+            steps[s]()
+    else:
+        steps[a.step]()
+
+
+if __name__ == "__main__":
+    main()

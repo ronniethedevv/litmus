@@ -152,7 +152,7 @@ async def amain(a: argparse.Namespace) -> None:
     print(f"validator {hotkey}: gateway on {a.host}:{a.port} ({a.public_url})", flush=True)
     await asyncio.sleep(1.0)
     done = 0
-    while done < a.epochs:
+    while a.epochs <= 0 or done < a.epochs:  # --epochs 0: run until stopped
         try:
             res = await runner.run_next()
         except Exception as e:  # Gate 2 M8: one bad epoch mustn't kill the validator
@@ -197,7 +197,7 @@ def main() -> None:
     ap.add_argument("--models-dir", default="models")
     ap.add_argument("--work-dir", default=None)
     ap.add_argument("--db", default="validator.sqlite")
-    ap.add_argument("--epochs", type=int, default=1)
+    ap.add_argument("--epochs", type=int, default=1, help="0 = run until stopped")
     ap.add_argument("--block-s", type=float, default=12.0)
     ap.add_argument("--poll-s", type=float, default=30.0)
     ap.add_argument("--set-weights", action="store_true", help="default is a dry run")

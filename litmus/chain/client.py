@@ -42,12 +42,15 @@ class SubtensorChain:
             raise RuntimeError("subnet tempo is 0: no epochs")
         return int(nxt)
 
-    def miners(self) -> list[MinerInfo]:
+    def _metagraph(self) -> Any:
         async def fetch() -> Any:
             async with bt.Subtensor(self.network) as ac:
                 return await bt.metagraph.fetch(ac, self.netuid, commitments=False)
 
-        mg = asyncio.run(fetch()) if not _in_loop() else _run_in_thread(fetch)
+        return asyncio.run(fetch()) if not _in_loop() else _run_in_thread(fetch)
+
+    def miners(self) -> list[MinerInfo]:
+        mg = self._metagraph()
         out = []
         for n in mg.neurons:
             ep = f"http://{n.axon}" if n.axon else None
@@ -58,11 +61,8 @@ class SubtensorChain:
         return {n.hotkey for n in self.c.read("neurons", netuid=self.netuid) if n.validator_permit}
 
     def owner_hotkey(self) -> str | None:
-        """D26: the subnet owner's hotkey. No public read exposes it in bittensor 11.3.7, so
-        this queries the SubtensorModule.SubnetOwnerHotkey storage item directly."""
-        from bittensor._generated import storage as st
-
-        hk = self.c.query(st.SubtensorModule.SubnetOwnerHotkey, [self.netuid])
+        """D26: the subnet owner's hotkey (the typed metagraph's ``owner_hotkey``)."""
+        hk = getattr(self._metagraph(), "owner_hotkey", None)
         return str(hk) if hk else None
 
     def finalized_block(self) -> int:
