@@ -239,3 +239,37 @@ def test_d23_benchmark_prompt_in_a_chat_message_is_caught_and_schedule_params_us
     d = detector_for(sched, CFG, bench)
     assert (d.repeat_r, d.window_s) == (2, 900.0)
     assert d.burst_threshold == CFG.evader_burst_threshold(3.0)
+
+
+def test_latency_profile_is_thread_safe() -> None:
+    """Regression: concurrent decoy requests mutated the sample deque mid-iteration."""
+    import threading
+
+    p = LatencyProfile(window=50)
+    for i in range(10):
+        p.add(10, 8 + i % 3, 0.1)
+    errors: list[BaseException] = []
+    stop = threading.Event()
+
+    def writer() -> None:
+        i = 0
+        while not stop.is_set():  # keep writing while the readers iterate
+            p.add(10 + i % 5, 8, 0.1 + (i % 7) / 100)
+            i += 1
+
+    def reader() -> None:
+        rng = random.Random(0)
+        try:
+            for _ in range(100):
+                assert p.target(10, 8, rng) > 0
+        except BaseException as e:
+            errors.append(e)
+
+    ts = [threading.Thread(target=writer)] + [threading.Thread(target=reader) for _ in range(3)]
+    for t in ts:
+        t.start()
+    for t in ts[1:]:
+        t.join()
+    stop.set()
+    ts[0].join()
+    assert not errors
