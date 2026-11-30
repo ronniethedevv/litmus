@@ -6,17 +6,12 @@ Phase 1 tasks all done (P1-T01–T10); Gate 1 review next.
 ## Handover (read this first if you are picking the project up cold)
 *Last updated 2026-11-30. Keep this section current whenever work stops mid-task.*
 
-**Where we are**
-- P1-T07: done (D19: log-likelihood permutation test, m = 32; calibration shipped).
-- P1-T09: done (results/2026-11-30_sim_README.md). Old to-do list kept for reference:
-  1. the official 50-epoch run on the real-model world: `python scripts/run_sim.py --world bank --epochs 50 --seed 1 --tag main`
-  2. extra seeds, so no single seed carries the result
-  3. the sybil scenario (§6 row 4)
-  4. the D5 checks (evader burst threshold, variant mix; the benchmark-prompt list is still in the backlog)
-  5. verify every ROADMAP acceptance item against the output files
-  Results are SIMULATED and must be labelled so.
-- P1-T10: done, including the D20 binding of miner set and config. `litmus/validator/assign.py` already derives schedules from HMAC(seed, block hash) (D11). T10 adds the Commitment/Reveal flow (`litmus/protocol` has the models) and the miners' verification script.
-- **Gate 1 review done; fixes in progress** (see 'Gate 1 reviewer findings'). C2/M1/M4/M2 decided (D21–D24). Then: M3 recalibration + re-sim, M2 simple parts, D5 sweep, collusion/paced-repeat/hybrid miners, then the Gate 1 summary. Old note: fresh reviewer subagent against §6 (include: naive_repeat's residual weight and the evader share, the untested sybil collusion, the missing benchmark list), then a summary for Ronnie and wait for approval. On approval: PR + merge into main (working agreement).
+**Where we are** (2026-11-30, late)
+- Phase 1: all tasks built; **Gate 1 review done, fixes nearly complete** (see 'Gate 1 reviewer findings' and decisions D21–D24).
+  - Done: C1 (gateway whitelist, row 13 test), D21 (responsive-only weights, decay), D24 (randomness-block rule, inclusion check, verdict receipts), D22 (all responses padded; results/2026-11-30_latency_pad.json), D23 (secret per-epoch evader thresholds; benchmark list data/benchmark_hashes.txt), M3 (calibration fitted on a held-out half; results/2026-11-30_calibration_split.json), new attackers (optional stopper, rotating, colluder, paced repeat, hybrid timing).
+  - In flight: the official sim batch (`/tmp/.../runs.sh`: main 10 seeds, sybil 5, collusion 5, evader-share sweep 0.35/0.5 × 3), then `python scripts/aggregate_sims.py` → results/2026-11-30_sim_aggregate.json. If the batch was lost, rerun those `scripts/run_sim.py` commands (see that script's header).
+  - Then: rewrite results/2026-11-30_sim_README.md from the aggregate (CIs; provisional banner off), update §6 evidence in docs/02, set P1-T09 done, send Ronnie the Gate 1 summary, wait for approval → PR + merge (working agreement).
+- Known limits to state in the summary and pitch: naive_repeat is penalised but not zeroed; paced_repeat is roughly tied with honest (repeat-prompt pools pooled across instances may flatter it); row 12 (memorising) can't be simulated with reused banks, so it rests on D10/D11; mixed p = 0.1 is near chance.
 
 **Large local artefacts NOT in git (rebuild in a new environment; about 4–5 h on 4 vCPU)**
 1. `bash scripts/setup_cloud.sh`, then `uv pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --index-strategy unsafe-best-match`, and `uv pip install gguf`
