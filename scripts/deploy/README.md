@@ -106,6 +106,12 @@ bash scripts/deploy/services.sh logs validator
 ```
 The services restart themselves after a crash or a reboot.
 
+Private leaderboard page (skill over time, weights, commit/reveal log), any time:
+```bash
+bash scripts/deploy/services.sh leaderboard
+```
+It writes `~/.litmus/leaderboard.html`. Nothing is published.
+
 ## 10. After 72 hours
 ```bash
 python scripts/deploy/export_run.py

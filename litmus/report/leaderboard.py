@@ -37,9 +37,10 @@ def load(db_path: Path, names_path: Path | None) -> dict[str, Any]:
         "SELECT epoch, hotkey, skill, ema, weight FROM epoch_scores ORDER BY epoch"
     ).fetchall()
     epochs = db.execute(
-        "SELECT epoch, commitment, reveal, created FROM epochs ORDER BY epoch"
+        "SELECT epoch, commitment, reveal, created, weights FROM epochs ORDER BY epoch"
     ).fetchall()
-    hotkeys = sorted({r[1] for r in rows}, key=lambda h: (names.get(h, "~"), h))
+    scored = {r[1] for r in rows}
+    hotkeys = sorted(scored, key=lambda h: (names.get(h, "~"), h))
     series = []
     for hk in hotkeys:
         name = names.get(hk, hk[:8] + "…")
@@ -56,7 +57,7 @@ def load(db_path: Path, names_path: Path | None) -> dict[str, Any]:
             }
         )
     log = []
-    for e, c, r, created in epochs:
+    for e, c, r, created, _ in epochs:
         cj = json.loads(c)
         rj = json.loads(r) if r else None
         log.append(
@@ -71,10 +72,18 @@ def load(db_path: Path, names_path: Path | None) -> dict[str, Any]:
             }
         )
     last = max((r[0] for r in rows), default=None)
-    shares = sorted(
-        ({"name": names.get(h, h[:8] + "…"), "weight": w} for e, h, _, _, w in rows if e == last),
-        key=lambda d: -d["weight"],
+    # the weights the validator actually set, including the D26 owner fallback
+    set_w: dict[str, float] = next(
+        (json.loads(w) for e, _, _, _, w in epochs if e == last and w), {}
     )
+    ordered = sorted(set_w.items(), key=lambda kv: -float(kv[1]))
+    shares = [
+        {
+            "name": names.get(h, "owner (no miner positive)" if h not in scored else h[:8]),
+            "weight": float(w),
+        }
+        for h, w in ordered
+    ]
     return {"series": series, "log": log, "last_epoch": last, "shares": shares}
 
 

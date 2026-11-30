@@ -44,25 +44,30 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 const fmt = (v, d=3) => v === null || v === undefined ? '–' : (v >= 0 ? '+' : '') + v.toFixed(d);
 document.getElementById('legend').innerHTML = D.series.map((s, i) =>
   `<span><i class="sw" style="background:${C(i)}"></i>${esc(s.name)}${s.role ? ` <span class="muted">(${esc(s.role)})</span>` : ''}</span>`).join('');
-(function chart() {
+function niceTicks(lo, hi, n) {
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+function chart() {
   const el = document.getElementById('chart');
   const pts = D.series.flatMap(s => s.points);
   if (!pts.length) { el.textContent = 'No scored epochs yet.'; return; }
-  const W = 900, H = 320, L = 52, R = 12, T = 10, B = 34;
+  // draw at the container's real width so text stays 11px on phones
+  const W = Math.max(300, el.clientWidth), H = W < 600 ? 240 : 320, L = 46, R = 12, T = 10, B = 30;
   const ep = [...new Set(pts.map(p => p.epoch))].sort((a, b) => a - b);
   const ys = pts.map(p => p.ema); let y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys);
   const pad = (y1 - y0) * 0.08 || 0.1; y0 -= pad; y1 += pad;
   const x = e => L + (ep.length < 2 ? (W - L - R) / 2 : ep.indexOf(e) * (W - L - R) / (ep.length - 1));
   const y = v => T + (y1 - v) * (H - T - B) / (y1 - y0);
   let g = '';
-  const ticks = 5;
-  for (let k = 0; k <= ticks; k++) {
-    const v = y0 + (y1 - y0) * k / ticks;
+  for (const v of niceTicks(y0, y1, W < 600 ? 4 : 6)) {
     g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
          `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v.toFixed(2)}</text>`;
   }
   g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-width="1"/>`;
-  const step = Math.max(1, Math.ceil(ep.length / 8));
+  const step = Math.max(1, Math.ceil(ep.length / (W < 600 ? 4 : 8)));
   ep.forEach((e, i) => { if (i % step === 0) g += `<text x="${x(e)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="var(--muted)">${e}</text>`; });
   D.series.forEach((s, i) => {
     const d = s.points.map((p, j) => `${j ? 'L' : 'M'}${x(p.epoch).toFixed(1)},${y(p.ema).toFixed(1)}`).join('');
@@ -80,12 +85,16 @@ document.getElementById('legend').innerHTML = D.series.map((s, i) =>
     const rows = D.series.map((s, i) => { const p = s.points.find(q => q.epoch === best);
       return p ? `<div><i class="sw" style="display:inline-block;background:${C(i)}"></i> ${esc(s.name)}: EMA ${fmt(p.ema)}, skill ${fmt(p.skill)}, weight ${(100 * p.weight).toFixed(1)}%</div>` : ''; }).join('');
     tip.innerHTML = `<b>epoch ${best}</b>${rows}`; tip.style.display = 'block';
-    const left = (x(best) / W) * r.width; tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px';
+    const left = (x(best) / W) * r.width;
+    tip.style.left = Math.max(0, left + 12 + tip.offsetWidth > r.width ? left - 12 - tip.offsetWidth : left + 12) + 'px';
+    tip.style.top = (W < 600 ? H + 4 : 8) + 'px';  // on phones, below the plot instead of over it
   };
   svg.addEventListener('pointermove', move); svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
   document.getElementById('skilltable').innerHTML = '<table><tr><th>epoch</th>' + D.series.map(s => `<th class="num">${esc(s.name)}</th>`).join('') + '</tr>' +
     ep.map(e => `<tr><td>${e}</td>` + D.series.map(s => { const p = s.points.find(q => q.epoch === e); return `<td class="num">${p ? fmt(p.ema) : '–'}</td>`; }).join('') + '</tr>').join('') + '</table>';
-})();
+}
+chart();
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(chart, 150); });
 document.getElementById('shares').innerHTML = D.shares.length ? '<table>' + D.shares.map(s =>
   `<tr><td style="width:9em">${esc(s.name)}</td><td class="num" style="width:5em">${(100 * s.weight).toFixed(1)}%</td><td><div class="bar" style="width:${(100 * s.weight).toFixed(1)}%"></div></td></tr>`).join('') + '</table>'
   : '<p class="muted">No weights yet.</p>';

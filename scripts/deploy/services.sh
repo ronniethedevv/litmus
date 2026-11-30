@@ -4,6 +4,7 @@
 #   bash scripts/deploy/services.sh install           # write the units, open the firewall
 #   bash scripts/deploy/services.sh start|stop|restart|status
 #   bash scripts/deploy/services.sh logs [validator|miner1..miner5]
+#   bash scripts/deploy/services.sh leaderboard       # private page: ~/.litmus/leaderboard.html
 # Line-up (matches the compose demo and the P3-T05 prediction):
 #   miner1-3 honest (shipped likelihood test), miner4 naive_repeat, miner5 lazy
 set -euo pipefail
@@ -131,5 +132,9 @@ case "${1:-}" in
   logs)
     u="litmus-validator"; case "${2:-validator}" in miner[1-5]) u="litmus-miner@${2#miner}" ;; esac
     journalctl -u "$u" -n 40 --no-pager ;;
-  *) sed -n 2,9p "$0"; exit 2 ;;
+  leaderboard)
+    "$REPO/.venv/bin/python" -m litmus.report.leaderboard --db "$L/validator.sqlite" \
+      --names "$L/addresses.json" --out "$L/leaderboard.html" \
+      --title "Litmus leaderboard (testnet NetUID $(cat "$L/netuid" 2>/dev/null || echo '?'))" ;;
+  *) sed -n 2,10p "$0"; exit 2 ;;
 esac
