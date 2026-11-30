@@ -87,7 +87,7 @@ class LitmusConfig(BaseSettings):
 
     # --- Deployment ---
     network: str = "test"
-    netuid: int = 0
+    netuid: int | None = None  # must be set for chain use; 0 is root
     wallet_name: str = "litmus-owner"
     wallet_hotkey: str = "default"
     gateway_url: str = "http://127.0.0.1:8100"

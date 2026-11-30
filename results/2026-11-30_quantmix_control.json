@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-30",
+  "n_prompts": 12,
+  "max_tokens": 32,
+  "decoding": "greedy",
+  "control_build_s": 4.733242209000082,
+  "published_vs_local_q8_0": {
+    "prompts_differ": 0,
+    "word_mismatch": 0.0
+  },
+  "local_q8_0_vs_quantmix": {
+    "prompts_differ": 9,
+    "word_mismatch": 0.39970098741837873
+  },
+  "published_vs_quantmix": {
+    "prompts_differ": 9,
+    "word_mismatch": 0.39970098741837873
+  }
+}

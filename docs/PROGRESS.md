@@ -55,12 +55,37 @@ Phase 0 (in progress)
 | One process, 1 / 2 threads, max_tokens 32 | 0.31 / 0.55 req/s | results/2026-11-30_bench_cpu_mt32.json |
 | 4 processes x 1 thread, max_tokens 32 (aggregate) | 0.27 req/s (worse than one 4-thread process) | results/2026-11-30_bench_cpu_mt32.json |
 | Custom quant mix via `llama_model_quantize` + `tt_overrides` (C API in the wheel), FP16 → Q8_0 with 8 seeded tensor-group overrides to Q4_0/Q4_1/Q5_0/Q5_1 | build 6.0 s, 656 MB; greedy output differs from honest on 9/12 prompts | results/2026-11-30_substitute_check.json |
-| Random LoRA (rank 8, attn_q + ffn_down, all 24 layers) written with `gguf`, loaded via `Llama(lora_path=...)` | build ≤ 0.1 s, 5.8 MB, load ~1 s; greedy differs on 5/12 (b_std 0.002), 10/12 (0.01), 10/12 (0.05) | results/2026-11-30_substitute_check.json |
+| Random LoRA (rank 8, attn_q + ffn_down, all 24 layers) written with `gguf`, loaded via `Llama(lora_path=...)` | build 0.03–0.10 s, 5.8 MB, load 0.7–1.2 s; greedy differs on 5/12 (b_std 0.002), 10/12 (0.01), 10/12 (0.05) | results/2026-11-30_substitute_check.json |
+| Control: local FP16 → Q8_0 with no overrides vs the published Q8_0 | greedy differs on 0/12, so the quant-mix difference comes from the overrides alone (9/12 prompts, 40% word mismatch) | results/2026-11-30_quantmix_control.json |
 | Honest, varied n_threads (1–4) / n_batch (8–512) / n_ubatch 16 | greedy differs on **0/12**; sampled at the same seed also 0/12 | results/2026-11-30_substitute_check.json, results/2026-11-30_serving_numerics.json |
 | Honest with flash-attention on | greedy differs on 6/12 | results/2026-11-30_serving_numerics.json |
 | Honest with flash-attention + q8_0 KV cache | greedy differs on 9/12 | results/2026-11-30_serving_numerics.json |
 
+Testnet facts (block time, costs, tempos) are recorded in results/2026-11-30_testnet_reads.json (scripts/deploy/testnet_reads.py). The container has no cgroup CPU quota (4 vCPU, affinity 4); why 4 single-thread processes are slower than one 1-thread process is unexplained (Gate 0 review M5), so re-measure on the VPS before relying on it.
+
 Notes: GitHub (llama.cpp release binaries) is blocked from the cloud session, but everything above uses pip packages only. On the 4 vCPU box, one multi-threaded process beats several single-thread ones. 8 vCPU numbers have **not** been measured; re-run `scripts/bench_cpu.py` on the VPS.
+
+## Gate 0 reviewer findings (2026-11-30, fresh subagent, §6 checklist)
+Checked and correct: the §5.3 example, the Option A/B budget arithmetic, config vs §9.
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| C1 | critical | With honest greedy output byte-identical to a local copy, a miner can send temperature 0 and exact-match against its cache. That classifies honest vs substituted (and most evader/mixed decoys) with no statistical test. The skill doesn't transfer: real GPU providers never byte-match a CPU reference. FA-toggle gives only 2 configs to precompute | **owner decision**: proposed fix is the gateway enforcing temperature ≥ T_min and replacing client seeds with a secret per-request seed |
+| C2 | critical | One quant mix + one LoRA per epoch is shared across all tokens and miners. Output fingerprints cluster tokens by variant, so colluders/sybils can share a fingerprint → label map, or pool samples (returns grow faster than linearly) | **owner decision**: proposed fix is per-(miner, task) secret LoRA (cheap) on top of shared quant mixes; sim test with a colluding pair |
+| M1 | major | The commitment proves no change after the fact, not randomness. A validator can grind seeds (e.g. give a target an all-honest set), leak the schedule to its own miner, or show different hashes on its own JSON page | **owner decision**: commit the seed first and derive labels from PRF(seed, future block hash / drand round); anchor H on-chain via commitments now rather than as a stretch goal |
+| M2 | major | N unbounded (hotkey registration τ0.0005 on testnet): load scales with N·K·B | **owner decision**: audit a random subset of ≤ N_max miners per epoch, or scale B with N |
+| M3 | major | Budget caps request count, not prompt length; long prompts can slow the shared farm and push rivals past the deadline | fix in Phase 1: cap prompt tokens, per-miner fair queuing, benchmark long prompts |
+| M4 | major | Real endpoints are distinguishable (GPU latency, never byte-match) and unscored, so product verdicts are weakly incentivised | document in pitch; normalise/pad real-endpoint responses like decoys |
+| M5 | major | Parallel benchmark result untrustworthy (single short runs, unexplained slowdown) | no cgroup quota found; re-run with repeats on the VPS |
+| M6 | major | Quant-mix result lacked a no-override control | **fixed**: control shows 0/12 differences without overrides |
+| m1 | minor | D2 clip edge: when π̂ ∈ {0,1}, a constant 0.02/0.98 beats the baseline | fix in P1-T02: LL₀ = loss of the constant clip(π̂) |
+| m2 | minor | max(0, EMA) is convex near 0, so variance helps weak miners slightly; estimated negligible | document; check in the D3 sim test |
+| m3 | minor | Per-epoch skill sd ≈ 0.25 at K=8; EMA sd ≈ 0.08 | report confidence intervals in sim and live results |
+| m4 | minor | Re-registering resets a negative EMA to 0 | document (registration cost is the deterrent) |
+| m5 | minor | `netuid` defaulted to 0 (root) | **fixed**: now `None` |
+| m6 | minor | Config test skipped some fields | **fixed** |
+| m7 | minor | §2.1 still claims serving variation prevents byte-identical outputs | update after the C1 decision |
+| m8 | minor | Testnet numbers had no file in results/ | **fixed**: results/2026-11-30_testnet_reads.json; LoRA build time corrected to 0.03–0.10 s |
+| m9 | minor | Unspecified: decoy error handling, late verdicts after reveal, canonical schedule_json | specify in P1-T01/T10 |
 
 ## Waiting on Ronnie
 Order matters: test TAO can take days, and it needs a wallet address, which needs a machine with btcli. Wallets live on the VPS only (docs/03), so **rent the VPS early**.
@@ -88,7 +113,7 @@ Order matters: test TAO can take days, and it needs a wallet address, which need
 
 ## Open questions
 - **D1 serving variation doesn't work as specified (needs your call).** Varying threads, batch and micro-batch leaves honest outputs byte-identical to a miner's local copy (0/12 differ), even when sampling with the same seed. Proposal: (a) the gateway replaces any client `seed` with a secret per-request seed, so sampled outputs can't be replayed; (b) honest decoys toggle flash-attention per epoch (same maths, different float order; greedy differs on 6/12), which mimics the numeric noise of real providers on other hardware. Don't use a q8_0 KV cache for honest decoys: it quantizes state, so it's closer to a cheap substitution. Consequence: honest numeric noise is about as large as a weak LoRA (b_std 0.002 → 5/12), so perturbed-substitute strength has to be calibrated in the Phase 1 sim so that it is detectable by a statistical test but not by exact match.
-- **Cheapest secret substitutes (D1 proposal).** `perturbed`: a random rank-8 LoRA built per epoch with `gguf` (≤ 0.1 s, 5.8 MB, applied at load over the public Q8_0). `quantized`: a per-epoch quant mix from FP16 through the wheel's `llama_model_quantize` with seeded `tt_overrides` (~6 s, 656 MB). Together that is well under a minute per epoch, with no compile and no GitHub. The validator needs the FP16 file (`fetch_models.sh --with-fp16`). LoRA scale and quant-mix rules are tuned in the Phase 1 sim.
+- **Cheapest secret substitutes (D1 proposal).** `perturbed`: a random rank-8 LoRA built per epoch with `gguf` (0.03–0.10 s, 5.8 MB, applied at load over the public Q8_0). `quantized`: a per-epoch quant mix from FP16 through the wheel's `llama_model_quantize` with seeded `tt_overrides` (~6 s, 656 MB). Together that is well under a minute per epoch, with no compile and no GitHub. The validator needs the FP16 file (`fetch_models.sh --with-fp16`). LoRA scale and quant-mix rules are tuned in the Phase 1 sim.
 - **Compute budget (D4 proposal).** Measured 0.93 req/s at max_tokens 32 on 4 vCPU (one 4-thread process). Worst-case decoy requests per epoch = N·K·B.
   - **Option A (recommended start):** keep tempo 360 (72 min), deadline 45 min, N = 5, K = 8, B = 30, max_tokens = 32 → 1,200 requests ≈ 21.5 min = **48%** of the deadline on 4 vCPU. Evader burst threshold becomes the floor (4 per 60 s).
   - **Option B (if MMD power at B = 30 is too low):** owner sets tempo 720 (144 min), deadline 100 min, K = 8, B = 60, max_tokens = 32 → 2,400 requests ≈ 43 min = **43%**. Fewer epochs per 72 h testnet run (about 30 instead of 60).

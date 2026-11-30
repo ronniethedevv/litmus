@@ -15,6 +15,13 @@ def test_defaults_match_spec_section_9() -> None:
     assert c.mixed_p == (0.1, 0.3, 0.5)
     assert c.audit_deadline_s == 45 * 60
     assert c.latency_masked_share == 0.5
+    assert c.n_miners == 5
+    assert (c.m_real_min, c.m_real_max) == (0, 3)
+    assert c.missing_p == 0.5
+    assert (c.evader_burst_floor, c.evader_burst_factor, c.evader_burst_window_s) == (4, 2.0, 60)
+    assert c.benchmark_prompts_per_source == 500
+    assert c.trust_min_percentile == 25.0
+    assert c.netuid is None
     assert c.variant_mix == {
         "quantized": 0.25,
         "perturbed": 0.25,

@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-30",
+  "bittensor_version": "11.3.7",
+  "block": 8557093,
+  "block_time_s": 12.0,
+  "is_fast_blocks": false,
+  "subnet_registration_cost_tao": "\u03c41.000000000",
+  "hotkey_burn_netuid1_tao": "\u03c40.000500000",
+  "n_subnets": 660,
+  "tempo_counts_newest_25": {
+    "360": 25
+  },
+  "netuid1": {
+    "tempo": 99,
+    "weights_rate_limit": 100,
+    "commit_reveal_weights_enabled": true,
+    "commit_reveal_period": 1
+  }
+}
