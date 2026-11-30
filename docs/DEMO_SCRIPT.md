@@ -34,8 +34,9 @@ that audits so obviously that the evader spots it ends up near zero."
 timing_only 0%; naive_repeat 0.8%).
 
 ## Scene 4: the validator can't cheat either (2:15–2:50)
-**On screen (LIVE):** the commitment on chain (`btcli` or the gateway's
-`/epochs/<e>/commitment`), then `python scripts/verify_schedule.py ...` printing all checks OK.
+**On screen (LIVE):** `python scripts/verify_epoch.py --netuid <N> --validator <hotkey> --epoch <E>`
+printing a column of PASS lines (commitment on chain, committed before randomness, block hash,
+derivation, timelock reveal).
 **Voice-over:**
 "Before each round, the validator commits on-chain to its secret, and the schedule comes from a
 block hash that doesn't exist yet. Afterwards it reveals everything, and any miner can re-run the

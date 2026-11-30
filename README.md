@@ -43,7 +43,7 @@ pytest -q                   # also the real-model tests (scripts/fetch_models.sh
 - The **validator runs decoy endpoints** that look like a normal OpenAI-compatible API. It secretly decides which decoys cheat and how: a quantized model, a fine-tune-like perturbation, partial routing, or cheating only when not watched. So it always knows the right answer.
 - **Miners audit** their assigned endpoints through opaque per-miner URLs, with a query budget, and report the probability that each endpoint is substituted.
 - **Scoring** is log-loss skill over a baseline. Pay is linear in skill, so guessing, copying or answering lazily earns nothing.
-- Every epoch's randomness is **committed on-chain before it exists** and revealed afterwards, so any miner can re-derive the whole schedule and check its own score (`scripts/verify_schedule.py`).
+- Every epoch's randomness is **committed on-chain before it exists** and revealed afterwards, so anyone can check a whole epoch against the chain with one command (`scripts/verify_epoch.py`).
 
 Full mechanism: [`docs/02_mechanism_spec.md`](docs/02_mechanism_spec.md). Section §6.1 gives the evidence for each of 16 attack rows.
 

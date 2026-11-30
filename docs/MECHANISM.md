@@ -46,9 +46,10 @@ earns 49.5%, a mediocre one 27.6%, an overconfident one 23.0%, and lazy or coin-
   seed, the miner set and the mechanism config (`SetChannelCommitment`).
 - The schedule (who audits what, which decoys cheat) is derived from that seed and a **future
   block hash**, so the validator can't pick favourable outcomes.
-- Afterwards it reveals everything. Any miner re-derives the whole schedule and recomputes its
-  own score with `scripts/verify_schedule.py`. Each reveal also lists receipts of every miner's
-  signed verdicts.
+- Afterwards it reveals everything. One command checks a whole epoch against chain state
+  (`scripts/verify_epoch.py --netuid N --validator <hotkey> --epoch E`): the commitment the
+  chain held just before the randomness block, when it landed, the block hash, the full
+  schedule re-derivation, the timelock reveal, and optionally your own score and receipt.
 - Next step (D28, code ready): the secret is also sealed with drand timelock encryption, so the
   chain itself reveals it and a validator can't withhold the reveal.
 
