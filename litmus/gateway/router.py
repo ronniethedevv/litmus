@@ -82,12 +82,25 @@ class Gateway:
         return self._sems[miner]
 
     def _rewrite(self, body: dict[str, Any]) -> dict[str, Any]:
-        out = dict(body)
+        """Whitelist only. Every other sampling control (top_p, top_k, min_p, logit_bias,
+        penalties, stop, ...) is dropped and top_p is forced to 1, so the T_min floor can't
+        be bypassed into near-greedy decoding (D9; Gate 1 review C1)."""
+        out: dict[str, Any] = {}
+        if "messages" in body:
+            out["messages"] = [
+                {"role": str(m.get("role", "user")), "content": str(m.get("content", ""))}
+                for m in body["messages"]
+            ]
+        else:
+            out["prompt"] = str(body.get("prompt", ""))
+        if "model" in body:
+            out["model"] = body["model"]
+        out["n"] = int(body.get("n", 1))
         out["temperature"] = max(float(body.get("temperature", 1.0)), self.cfg.t_min)
+        out["top_p"] = 1.0
         out["seed"] = secrets.randbits(31)
         mt = body.get("max_tokens")
         out["max_tokens"] = min(int(mt), self.cfg.max_tokens_cap) if mt else self.cfg.max_tokens_cap
-        out.pop("stream", None)
         return out
 
     async def _forward(self, route: Route, kind: str, body: dict[str, Any]) -> dict[str, Any]:

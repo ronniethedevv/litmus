@@ -311,3 +311,32 @@ async def test_fair_queuing_one_inflight_per_miner() -> None:
     rs = await asyncio.gather(*tasks)
     assert all(r.status_code == 200 for r in rs)
     assert peak == {"A": 1, "B": 1}
+
+
+async def test_c1_sampling_controls_are_whitelisted() -> None:
+    seen: list[dict[str, Any]] = []
+
+    def spy(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": "x"}, "finish_reason": "stop"}]}
+        )
+
+    gw = _gateway(decoy_transport=httpx.MockTransport(spy))
+    gw.load_epoch(_routes())
+    sneaky = {
+        **CHAT,
+        "top_p": 1e-6,
+        "top_k": 1,
+        "min_p": 0.99,
+        "logit_bias": {"1": 100},
+        "presence_penalty": 2,
+        "stop": ["x"],
+        "logprobs": True,
+        "messages": [{"role": "user", "content": "hi", "name": "x", "extra": 1}],
+    }
+    assert (await _post(gw, "tok_m1_honest", sneaky)).status_code == 200
+    (fwd,) = seen
+    assert fwd["top_p"] == 1.0 and fwd["temperature"] == CFG.t_min
+    assert set(fwd) == {"messages", "model", "n", "temperature", "top_p", "seed", "max_tokens"}
+    assert fwd["messages"] == [{"role": "user", "content": "hi"}]

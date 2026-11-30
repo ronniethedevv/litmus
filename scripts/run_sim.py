@@ -79,6 +79,7 @@ def main() -> None:
     summ = summarise(res)
     meta = {
         "SIMULATED": True,
+        "method": a.method,
         "world": a.world,
         "seed": a.seed,
         "epochs": a.epochs,

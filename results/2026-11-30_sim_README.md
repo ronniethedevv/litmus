@@ -1,5 +1,7 @@
 # Simulation results, 2026-11-30 (P1-T09). SIMULATED.
 
+> **Status after the Gate 1 review:** these runs evaluate the shipped calibration on the same bank instances it was fitted on (review M3), so honest skill is optimistic, and several §6 rows still lack evidence (review M5). They will be re-run after the Gate 1 fixes; treat the numbers as provisional.
+
 All numbers below come from the `*_summary.json` / `*_epochs.csv` / `*_tasks.csv` files listed.
 They are simulated: endpoints answer with **real-model sample scores** (Qwen2.5-0.5B-Instruct
 Q8_0 decoys and secret substitutes, scored by the miner's local model), but no live network,
@@ -13,7 +15,7 @@ D2/D3/D14), decoy routing incl. the real evader detector, B = 30, K = 8, N_max =
 bank --epochs 50 --seed <s> [--scenario sybil]` after rebuilding the banks (PROGRESS Handover).
 
 ## Main scenario, 5 seeds (files `2026-11-30_sim_bank_{main,seed2..seed5}_*`)
-| Strategy | Mean raw skill per epoch (range over seeds) | Mean weight, last 20 epochs (range) |
+| Strategy | Mean raw skill per epoch (range over hotkey-runs) | Mean weight, last 20 epochs (range over hotkey-runs) |
 |---|---|---|
 | honest_loglik (3 hotkeys per seed) | +0.209 (+0.151 … +0.283) | 0.297 (0.142 … 0.454) per hotkey |
 | naive_repeat | +0.057 (−0.003 … +0.126) | 0.108 (0.018 … 0.223) |
@@ -22,7 +24,7 @@ bank --epochs 50 --seed <s> [--scenario sybil]` after rebuilding the banks (PROG
 | copier | −0.483 | 0.000 in every seed |
 | timing_only | −0.374 | 0.000 in every seed |
 
-Per seed, honest mean skill beats naive_repeat in 5/5 seeds (e.g. seed 1: +0.243 vs +0.089).
+Per seed, honest mean skill (average of the 3 honest hotkeys) ranges +0.190 … +0.243 and beats naive_repeat in 5/5 seeds (e.g. seed 1: +0.243 vs +0.089).
 
 ## Acceptance (ROADMAP P1-T09)
 - **lazy / random / copier ≈ 0:** zero weight over the last 20 epochs in all 5 seeds. The random miner's EMA ends negative (D3: EMA of raw skill, clip only at weight time).

@@ -83,7 +83,7 @@ def simulate(
             verdicts[miner] = roster[miner].audit(tasks, ctx)
         skills: dict[str, float] = {}
         for miner in sched.audited_miners:
-            entries = sched.entries_for(miner)
+            entries = [e for e in sched.entries_for(miner) if not e.real_endpoint]  # unscored
             toks = [e.token for e in entries]
             labels = [int(e.label or 0) for e in entries]
             probs = probs_with_missing(toks, verdicts[miner], cfg.missing_p)
