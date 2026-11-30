@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "n_prompts": 12,
+  "max_tokens": 32,
+  "decoding": "greedy",
+  "results": {
+    "flash_attn": {
+      "settings": {
+        "flash_attn": "True"
+      },
+      "greedy_differs": 6
+    },
+    "kv_q8_0": {
+      "settings": {
+        "flash_attn": "True",
+        "type_k": "8",
+        "type_v": "8"
+      },
+      "greedy_differs": 9
+    },
+    "n_ubatch_16": {
+      "settings": {
+        "n_ubatch": "16"
+      },
+      "greedy_differs": 0
+    }
+  }
+}

@@ -12,6 +12,7 @@ Phase 0 (in progress)
 | 2026-11-30 | P0-T04 | done | `scripts/deploy/COMMANDS.md`. All commands verified via `--help` on btcli 11.3.7; `create-cost` and `burn-cost` also run live. Found: subnet cost is `create-cost`, not `burn-cost`; no testnet faucet in btcli; activation is `hparams start`. MCP not used (D8) |
 | 2026-11-30 | P0-T06 | done | Decision: reimplement Hamming-MMD in numpy (see Decisions). Package inspected without running it; llm-api-audit not readable from this session (GitHub blocked) |
 | 2026-11-30 | P0-T07 | done | 'Waiting on Ronnie' rewritten with exact commands: VPS first, then wallet, test TAO, cost check |
+| 2026-11-30 | P0-T05 | done | See 'P0-T05 measurements' below. Claimed model Q8_0 (676 MB) + FP16 (1.27 GB) fetched; llama-cpp-python 0.3.38 from the CPU wheel (no compile). Throughput, substitute build costs and serving-numerics effects measured; proposals in Open questions |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
@@ -46,6 +47,21 @@ Phase 0 (in progress)
 | Registration / subnet | `RegisterSubnet(hotkey_ss58=None)`, `StartCall(netuid)` (owner-only, once, after a minimum delay), `BurnedRegister(netuid, hotkey_ss58=None)`, `PowRegister(...)` (owner must enable PoW), `SetHyperparameter(netuid, name, value)` (owner coldkey) | installed pkg (inspect) | 2026-11-30 |
 | Testnet facts | Endpoint `bt.Subtensor('test')` reachable from the cloud session. Block time **12.0 s** (no fast blocks). `subnet_registration_cost` = **τ1.0** on 2026-11-30 (dynamic). Tempo: newest 25 subnets all **360 blocks = 72 min** (netuid 1 runs 99). Owner may set tempo 360–50,400, at most once per 360 blocks. A 45-min audit deadline fits in one default tempo. With commit-reveal period 1, weights apply about one tempo later | live testnet reads (`block_time`, `subnet_registration_cost`, `subnet_hyperparameters`) | 2026-11-30 |
 
+## P0-T05 measurements (4 vCPU cloud container; Qwen2.5-0.5B-Instruct Q8_0; llama-cpp-python 0.3.38)
+| Measure | Value | Source |
+|---|---|---|
+| One process, 4 threads, max_tokens 64 | 31.2 gen tok/s, 0.53 req/s, mean latency 1.9 s | results/2026-11-30_bench_cpu_mt64.json |
+| One process, 4 threads, max_tokens 32 | 29.8 gen tok/s, 0.93 req/s | results/2026-11-30_bench_cpu_mt32.json |
+| One process, 1 / 2 threads, max_tokens 32 | 0.31 / 0.55 req/s | results/2026-11-30_bench_cpu_mt32.json |
+| 4 processes x 1 thread, max_tokens 32 (aggregate) | 0.27 req/s (worse than one 4-thread process) | results/2026-11-30_bench_cpu_mt32.json |
+| Custom quant mix via `llama_model_quantize` + `tt_overrides` (C API in the wheel), FP16 → Q8_0 with 8 seeded tensor-group overrides to Q4_0/Q4_1/Q5_0/Q5_1 | build 6.0 s, 656 MB; greedy output differs from honest on 9/12 prompts | results/2026-11-30_substitute_check.json |
+| Random LoRA (rank 8, attn_q + ffn_down, all 24 layers) written with `gguf`, loaded via `Llama(lora_path=...)` | build ≤ 0.1 s, 5.8 MB, load ~1 s; greedy differs on 5/12 (b_std 0.002), 10/12 (0.01), 10/12 (0.05) | results/2026-11-30_substitute_check.json |
+| Honest, varied n_threads (1–4) / n_batch (8–512) / n_ubatch 16 | greedy differs on **0/12**; sampled at the same seed also 0/12 | results/2026-11-30_substitute_check.json, results/2026-11-30_serving_numerics.json |
+| Honest with flash-attention on | greedy differs on 6/12 | results/2026-11-30_serving_numerics.json |
+| Honest with flash-attention + q8_0 KV cache | greedy differs on 9/12 | results/2026-11-30_serving_numerics.json |
+
+Notes: GitHub (llama.cpp release binaries) is blocked from the cloud session, but everything above uses pip packages only. On the 4 vCPU box, one multi-threaded process beats several single-thread ones. 8 vCPU numbers have **not** been measured; re-run `scripts/bench_cpu.py` on the VPS.
+
 ## Waiting on Ronnie
 Order matters: test TAO can take days, and it needs a wallet address, which needs a machine with btcli. Wallets live on the VPS only (docs/03), so **rent the VPS early**.
 
@@ -71,6 +87,12 @@ Order matters: test TAO can take days, and it needs a wallet address, which need
 - [ ] **6. Optional, Phase 4:** OpenRouter API key with a small budget for real-endpoint audits.
 
 ## Open questions
+- **D1 serving variation doesn't work as specified (needs your call).** Varying threads, batch and micro-batch leaves honest outputs byte-identical to a miner's local copy (0/12 differ), even when sampling with the same seed. Proposal: (a) the gateway replaces any client `seed` with a secret per-request seed, so sampled outputs can't be replayed; (b) honest decoys toggle flash-attention per epoch (same maths, different float order; greedy differs on 6/12), which mimics the numeric noise of real providers on other hardware. Don't use a q8_0 KV cache for honest decoys: it quantizes state, so it's closer to a cheap substitution. Consequence: honest numeric noise is about as large as a weak LoRA (b_std 0.002 → 5/12), so perturbed-substitute strength has to be calibrated in the Phase 1 sim so that it is detectable by a statistical test but not by exact match.
+- **Cheapest secret substitutes (D1 proposal).** `perturbed`: a random rank-8 LoRA built per epoch with `gguf` (≤ 0.1 s, 5.8 MB, applied at load over the public Q8_0). `quantized`: a per-epoch quant mix from FP16 through the wheel's `llama_model_quantize` with seeded `tt_overrides` (~6 s, 656 MB). Together that is well under a minute per epoch, with no compile and no GitHub. The validator needs the FP16 file (`fetch_models.sh --with-fp16`). LoRA scale and quant-mix rules are tuned in the Phase 1 sim.
+- **Compute budget (D4 proposal).** Measured 0.93 req/s at max_tokens 32 on 4 vCPU (one 4-thread process). Worst-case decoy requests per epoch = N·K·B.
+  - **Option A (recommended start):** keep tempo 360 (72 min), deadline 45 min, N = 5, K = 8, B = 30, max_tokens = 32 → 1,200 requests ≈ 21.5 min = **48%** of the deadline on 4 vCPU. Evader burst threshold becomes the floor (4 per 60 s).
+  - **Option B (if MMD power at B = 30 is too low):** owner sets tempo 720 (144 min), deadline 100 min, K = 8, B = 60, max_tokens = 32 → 2,400 requests ≈ 43 min = **43%**. Fewer epochs per 72 h testnet run (about 30 instead of 60).
+  - P1-T07 measures detection power at B = 30 vs 60 before we choose. An 8 vCPU VPS should add headroom, but that's unmeasured.
 - Burn fallback: v11 has no per-validator burn weights, only the owner-set subnet emission split (burn + recycle ≤ 33%). Keep the §5.2 all-zero fallback as uniform weights over responsive miners? (Recommended: yes.)
 - `other_family` substitute (D1) is built from a public file, so a miner could fingerprint it directly. Keep it optional, serve it with a secret perturbation too, or drop it? Decide after the Phase 1 sim.
 

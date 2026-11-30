@@ -74,6 +74,20 @@ def generate(
     return outs, load_s
 
 
+def generate_kw(model: str, max_tokens: int = 32, **kw: object) -> list[str]:
+    """Greedy completions of PROMPTS with arbitrary extra Llama(...) settings."""
+    from llama_cpp import Llama
+
+    llm = Llama(model_path=model, n_ctx=512, n_threads=4, seed=0, verbose=False, **kw)
+    outs = []
+    for p in PROMPTS:
+        r = llm.create_chat_completion(
+            messages=[{"role": "user", "content": p}], max_tokens=max_tokens, temperature=0.0
+        )
+        outs.append(r["choices"][0]["message"]["content"])
+    return outs
+
+
 def n_diff(a: list[str], b: list[str]) -> int:
     return sum(x != y for x, y in zip(a, b, strict=True))
 
