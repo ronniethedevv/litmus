@@ -65,7 +65,7 @@ This decoy rewards auditing that looks like ordinary traffic. Real cheaters can 
 - **Seed-first commitment (D11):**
   1. Before epoch block b, the validator publishes `H_seed = sha256(epoch ∥ seed ∥ salt)` **on-chain** (commitments) and on its public JSON endpoint, together with `miners_hash` (sha256 of the canonical sorted responsive-miner set) and `config_hash` (sha256 of the canonical mechanism parameters) (D20). The schedule depends on both, so fixing them before the randomness exists stops the validator grinding outcomes by changing either.
   2. All epoch randomness (π, labels, variants, substitute recipes, the audited subset, opaque tokens) is derived as `HMAC(seed, blockhash(b + δ))`. That block hash didn't exist when the seed was committed, so the validator can't grind labels.
-  3. After scoring, the validator reveals `seed`, `salt`, the responsive-miner set and the canonical `schedule_json` (sorted keys, no whitespace). Anyone can check H_seed, `miners_hash` and `config_hash`, re-derive the whole schedule (`scripts/verify_schedule.py`) and recompute their own score.
+  3. After scoring, the validator reveals `seed`, `salt`, the responsive-miner set and the canonical `schedule_json` (sorted keys, no whitespace). Anyone can check H_seed, `miners_hash` and `config_hash`, re-derive the whole schedule (`scripts/verify_schedule.py`; `scripts/verify_epoch.py` checks a whole epoch against chain state in one command) and recompute their own score.
   - Known limit: the validator knows the labels during the epoch and could leak them to its own miner. Multiple independent validators, and Yuma consensus across them, are the mitigation path.
 
 ### Known limit: validator aborts and withheld reveals (D24)

@@ -106,6 +106,12 @@ bash scripts/deploy/services.sh logs validator
 ```
 The services restart themselves after a crash or a reboot.
 
+Is everything healthy? (services up, last epoch on time, every miner delivered, recent errors,
+and each miner's last skill and weight):
+```bash
+bash scripts/deploy/services.sh check
+```
+
 Private leaderboard page (skill over time, weights, commit/reveal log), any time:
 ```bash
 bash scripts/deploy/services.sh leaderboard
