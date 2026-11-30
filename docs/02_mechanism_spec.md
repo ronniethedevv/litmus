@@ -131,6 +131,27 @@ Weights (single epoch, no EMA, w ∝ max(0, s)): A 49.5%, B 27.6%, C 23.0%, D 0%
 | 13 | Identifying substitutes from public files, or exact-matching greedy output against a local copy | Secret per-task substitutes (D1, D10); temperature floor and secret seeds at the gateway (D9) | Test: a temperature-0 exact-match miner does no better than chance on honest-vs-substituted |
 | 14 | Collusion or sybils pooling fingerprints across tasks | Per-(miner, task) substitutes (D10); per-miner opaque tokens | Sim: a colluding pair sharing samples gains no more than linearly |
 | 15 | Load griefing (registering many hotkeys, or long prompts slowing the shared farm) | Audited subset ≤ N_max (D12); prompt-token cap and per-miner fair queuing at the gateway | Gateway tests |
+| 16 | Going offline to freeze a lucky score; rotating one audit stack across hotkeys | D21: only responsive miners are paid; non-responsive scores decay | Sim: optional stopper and rotating hotkeys |
+
+### 6.1 Evidence status (2026-11-30, after Gate 1)
+| # | Status | Evidence |
+|---|---|---|
+| 1 | shown (sim) | lazy: 0% weight in all 10 seeds (results/2026-11-30_sim_README.md) |
+| 2 | shown (sim + test) | random: 0% weight in all seeds; EMA ends negative (D3 test) |
+| 3 | shown (sim) | copier: 0% weight in all seeds |
+| 4 | shown (sim) | sybil operator / solo weight ratio median 3.02 over 5 seeds; per-hotkey skill equal within CI |
+| 5 | partial | field-level leak test at chance including mock real endpoints (results/2026-11-30_leak_test.json); content and latency differences vs real GPU endpoints remain (§3 known limit) |
+| 6 | shown | leak test: every constant-by-design field has one value across variants; classifiers at chance |
+| 7 | shown (real model + sim) | D22: padded per-token latency within about 2% across decoy types, 1% overflow (results/2026-11-30_latency_pad.json); timing_only 0% weight; hybrid likelihood + timing below honest |
+| 8 | shown, with nuance | naive_repeat trips the evader on 90% of evader queries, earns about 5% weight (negative skill at evader share ≥ 0.35); paced repetition ties honest and is treated as a legitimate method |
+| 9 | shown (tests) | gateway: 31st request → 429; n counts toward the budget |
+| 10 | shown (tests) | reveal verification incl. full re-derivation, miner set and config binding (D20), randomness-block rule and inclusion (D24), verdict receipts |
+| 11 | documentation | v11 `SetWeights` uses timelock commit-reveal when the subnet enables it (default on); to be confirmed live on testnet |
+| 12 | design argument only | fresh secret substitutes and tokens every epoch (D10, D11). Not simulated: the sample banks are reused, so a memoriser test would measure a sim artifact |
+| 13 | shown (real-model test) | gateway whitelist + T_min + secret seeds: a miner requesting greedy decoding can't exact-match a cached local copy |
+| 14 | shown (sim) | colluding pair minus solo skill −0.006 [−0.040, +0.027] over 5 seeds |
+| 15 | shown (tests) | audited subset ≤ N_max (D12); prompt cap 413 and per-miner fair queuing at the gateway |
+| 16 | shown (sim) | optional stopping / hotkey rotation (D21): stopper earns 0.32–0.41× a steady miner; 3 rotating hotkeys 0.35–0.39× one steady hotkey |
 
 ## 7. Product aggregation (real endpoints)
 - trust(endpoint) = Σ_i S_i · p_i(endpoint) / Σ_i S_i, using only miners with S_i > 0 and above the 25th percentile *(tunable)*
