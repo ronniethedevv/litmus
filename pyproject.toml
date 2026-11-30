@@ -25,6 +25,7 @@ dev = [
   "pytest-cov>=5",
   "ruff>=0.6",
   "mypy>=1.10",
+  "matplotlib>=3.8",
 ]
 chain = ["bittensor>=11,<12"]
 llm = [
