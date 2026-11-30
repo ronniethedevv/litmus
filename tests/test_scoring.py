@@ -107,8 +107,10 @@ def test_weights_clip_negative_ema_and_fallbacks() -> None:
     )
     # D21: an offline miner with a high frozen score gets nothing
     assert weights({"a": 0.3, "off": 0.9}, ["a"]) == {"a": 1.0}
-    assert weights({"a": -0.1, "b": 0.0}, ["b", "a", "b"]) == {"a": 0.5, "b": 0.5}
-    assert weights({"a": -0.1}, []) == {}
+    # D26: nobody positive -> everything to the subnet owner, not to placeholder miners
+    assert weights({"a": -0.1, "b": 0.0}, ["b", "a", "b"], owner="own") == {"own": 1.0}
+    assert weights({"a": -0.1, "b": 0.0}, ["a", "b"]) == {}
+    assert weights({"a": -0.1}, [], owner="own") == {"own": 1.0}
     assert weights({}, []) == {}
 
 

@@ -71,6 +71,8 @@ This decoy rewards auditing that looks like ordinary traffic. Real cheaters can 
 ### Known limit: validator aborts and withheld reveals (D24)
 On testnet we run the only validator, so there is no penalty for aborting an epoch after seeing the schedule or for withholding a reveal. Commitments are on-chain, so both are publicly visible. With multiple validators, a reveal-or-slash rule (or exclusion from consensus for validators without a matching reveal) is on the mainnet roadmap.
 
+**Planned fix (D28, approved; implemented in Phase 3 after the first plain testnet run):** publish the epoch secret as a v11 drand-timelocked channel commitment (`SetChannelCommitment(..., reveal_round=...)`), set to unlock after the audit deadline. The chain then reveals the seed itself, so a validator can no longer withhold it. The plain `H_seed` commitment stays, so the existing checks keep working if the timelock path fails.
+
 ### Known limit (be upfront about it in the pitch)
 On testnet everything goes through the validator's gateway, so miners can't tell decoys from real endpoints by URL. But real providers then see the gateway's IP, not the miners'. The production design is different: decoys sit at varied hosts behind realistic provider-style front ends, and miners query real endpoints directly from their own machines. Document this as the path to mainnet.
 
@@ -97,7 +99,8 @@ For miner i with scored tasks j = 1..K_i, label y_j and report p_ij:
 - **Weights (over responsive miners only): w_i = max(0, S_i) / Σ_j max(0, S_j).** Pay is linear in skill. No top-k, no exponent, no rank-based payout.
   - Why: rank-based and winner-take-all payouts push forecasters to exaggerate their beliefs (Witkowski et al., "Incentive-Compatible Forecasting Competitions", arXiv 2101.01816). Linear shares avoid amplifying that.
   - Limitation: normalised shares are still a competitive payout, not a strictly proper one. The upgrade path is the weighted-score wagering of Lambert et al. (EC'08) — note it in the docs.
-- If every max(0, S_i) is 0, the validator sets uniform weights over responsive miners (or burns, if the v11 hyperparameters allow; check).
+- **Fallback (D26):** if every max(0, S_i) is 0 (cold start, or every responsive miner is gaming), the validator puts all weight on the **subnet owner's hotkey**, so placeholder miners that only answer the health check earn nothing.
+- **Responsiveness (D27):** a miner is responsive when it answers a validator-signed `GET /health` with a reply signed by its own registered hotkey (btauth/1, method `RESPONSE`). An unsigned reply, or one signed by any other key, counts as not responsive.
 - Weights are submitted with `set_weights`. Enable commit-reveal for weights if the subnet hyperparameters allow (check `btcli` hparams in v11).
 
 ### 5.3 Worked example (reproduce this as a unit test)

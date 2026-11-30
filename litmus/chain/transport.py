@@ -59,12 +59,25 @@ class SignedMinerTransport:
         self.retry_wait_s = retry_wait_s
 
     async def ping(self, miner: MinerInfo) -> bool:
-        """Alive and answering as the hotkey the chain says it is."""
+        """D27: alive, and the reply is signed by the hotkey the chain lists for this
+        endpoint (an unsigned or foreign-signed reply means not responsive)."""
+        headers = sign_request(
+            self.signer, method="GET", path="/health", body=b"", receiver_ss58=miner.hotkey
+        )
         try:
             async with self.client_factory(miner) as c:
-                r, body = await _bounded(c, "GET", "/health", 4096)
-            return r.status_code == 200 and json.loads(body).get("hotkey") == miner.hotkey
-        except (httpx.HTTPError, ValueError, AttributeError, TooLarge):
+                r, body = await _bounded(c, "GET", "/health", 4096, headers=headers)
+            if r.status_code != 200:
+                return False
+            verify_response(
+                r.headers,
+                body,
+                path="/health",
+                self_hotkey_ss58=self.self_hotkey,
+                expected_sender=miner.hotkey,
+            )
+            return bool(json.loads(body).get("hotkey") == miner.hotkey)
+        except (httpx.HTTPError, ValueError, AttributeError, TooLarge, AuthFailure):
             return False
 
     async def send_batch(self, miner: MinerInfo, batch: AuditBatch) -> bool:

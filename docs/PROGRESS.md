@@ -1,7 +1,7 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 3 (Gate 2 approved 2026-11-30). Blocked on the VPS, wallet and test TAO for the live parts; owner decisions on the 4 Gate 2 questions pending (see Open questions).
+Phase 3 (Gate 2 approved 2026-11-30). Blocked on the VPS, wallet and test TAO for the live parts; Gate 2 owner decisions answered (D26–D28; no public page for now).
 
 ## Handover (read this first if you are picking the project up cold)
 *Last updated 2026-11-30. Keep this section current whenever work stops mid-task.*
@@ -10,7 +10,7 @@ Phase 3 (Gate 2 approved 2026-11-30). Blocked on the VPS, wallet and test TAO fo
 - Phases 0–1 approved and merged (ronniethedevv/litmus#2). Phase 2 (P2-T01..T05) built; Gate 2 review done and **every C/M/minor finding fixed** (table 'Gate 2 reviewer findings', status column). 142 tests pass (`pytest -q -m "not llm"`), ruff and mypy clean. Compose smoke run after the fixes: results/2026-11-30_compose_smoke.log (exit 0, 5 miners audited; fake engine = plumbing only).
 - Simulation record is final for now: results/2026-11-30_sim_aggregate.json + results/2026-11-30_sim_README.md (evader share 0.35; main 10 seeds, sybil 15, collusion 5, sweep 3×3).
 - **Next:** Ronnie approves Gate 2 (and answers the owner decisions below and the two README questions: drand-timelock commitments; public results page on Vercel) → open PR work branch → main, merge (regular merge), restart the branch from main → Phase 3 (testnet). Phase 3 is blocked on the VPS + wallet + test TAO ('Waiting on Ronnie').
-- Owner decisions open: (a) D21 uniform fallback when all EMAs are 0 (lets health-only stubs share emission at cold start) vs owner-uid/burn; (b) responsiveness is an unsigned /health check: sign it, or measure responsiveness at audit time instead.
+- Owner decisions answered: D26 (fallback weight to the owner hotkey) and D27 (signed /health) implemented; D28 (drand-timelock commitment) planned for Phase 3 after the first plain testnet run; no public results page for now.
 - Known limits to state in the pitch: paced_repeat roughly ties the reference method (repeat pools may flatter it); naive_repeat is near zero but not exactly zero in every seed; row 12 (memorising) rests on D10/D11; mixed p = 0.1 is near chance; D24 withheld-reveal limit (a validator can skip publishing a reveal).
 
 **Large local artefacts NOT in git (rebuild in a new environment; about 4–5 h on 4 vCPU)**
@@ -104,6 +104,9 @@ Banks are random samples, so a rebuild gives statistically equivalent but not id
 | 2026-11-30 | D23 (Gate 1 M4). Evader trigger parameters (R, W, burst factor) are drawn secretly per epoch from committed ranges and stored in the schedule, so they are revealed and verifiable afterwards. Build the benchmark-prompt list. Simulate a paced-repeat miner | Public fixed thresholds let a paced-repeat miner get repeat efficiency without tripping the evader | Ronnie |
 | 2026-11-30 | D24 (Gate 1 M2). No penalty for a validator that aborts an epoch or withholds a reveal on testnet (we run the only validator); documented as a known limit, with penalties on the mainnet roadmap. The simple M2 fixes go ahead: the randomness block is derived as epoch start + δ, verification checks on-chain commitment inclusion before it, and the reveal carries hashes of miners' verdict batches | Single-validator testnet; protocol fixes are cheap | Ronnie |
 | 2026-11-30 | D25 (Gate 1). Evader share of substituted decoys raised to 0.35; the other variants keep their D5 proportions. Gate 1 approved | Sweep: naive_repeat skill −0.041 [−0.075, −0.007] at 0.35 vs +0.055 at 0.20; honest +0.237 (3 seeds). The headline 10-seed results in results/2026-11-30_sim_README.md were run at 0.20 and are re-run at 0.35 (and the calibration refitted with 0.35 weights) during Phase 2 | Ronnie |
+| 2026-11-30 | D26 (Gate 2 owner decision a, approved by Ronnie). When no responsive miner has positive EMA, all weight goes to the subnet owner's hotkey instead of uniform over responsive miners, | Health-only placeholder miners shared emission at cold start under the uniform fallback (Gate 2 owner item a). Read via the `SubtensorModule.SubnetOwnerHotkey` storage item. Effect on the committed sims: the old uniform fallback fired only in epoch 0 of 2 of 39 runs and never in the last 20 epochs that the reported weight shares use, so no reported number changes | Ronnie |
+| 2026-11-30 | D27 (Gate 2 owner decision b, approved). Responsiveness requires a validator-signed `GET /health` answered with a reply signed by the miner's registered hotkey; unsigned or foreign-signed replies count as not responsive | Anyone could answer the unsigned check while claiming any hotkey (Gate 2 owner item b) | Ronnie |
+| 2026-11-30 | D28 (approved). Close the D24 withheld-reveal gap with a v11 drand-timelocked channel commitment of the epoch secret, unlocking after the audit deadline. Implement in Phase 3 after the first plain testnet run works; keep the plain H_seed commitment as the fallback | A validator can withhold its reveal today (D24 limit); the chain-run timelock removes that choice and uses a new v11 feature. Public results page on Vercel: **not now** (Ronnie) | Ronnie |
 | 2026-11-30 | D8. Bittensor MCP server skipped for now; check APIs against the installed package, `btcli --help`, the migration guide and llms-full.txt. `.mcp.json` stays in place | bittensor-mcp.flamewire.io serves a Cloudflare Origin Certificate, which public clients can't verify (UNABLE_TO_VERIFY_LEAF_SIGNATURE) | Ronnie |
 
 ## API notes (verified Bittensor and tool calls)
@@ -197,7 +200,7 @@ Checked and sound: btauth/1 binding (method, path, body hash, nonce, receiver), 
 | M7 | major | Unsafe CLI defaults: netuid falls back to 0 (root); SetChannelCommitment is signed by the coldkey (must be unlocked on the VPS) | **done** (2026-11-30): require --netuid off-stub; document coldkey handling (Phase 3) |
 | M8 | major | One exception kills the validator; SetWeights with empty uids | **done** (2026-11-30): per-epoch try/except; skip empty weights |
 | minor | minor | Randomness hash from chain head (reorg); departed hotkeys keep their EMA (re-registration inherits S); version_key = 0; Dockerfile runs as root, extra index has dependency-confusion risk; sync chain calls block the event loop; compose log not in results/; tests with max_age 10^9 don't exercise freshness | **done** (2026-11-30): all listed minors fixed |
-| owner | decision | (a) D21 uniform fallback lets health-only stubs share emission at cold start: burn or owner-uid instead? (b) responsiveness via unsigned /health: sign it / measure at audit time? | **Ronnie** |
+| owner | decision (**answered: D26, D27**) | (a) D21 uniform fallback lets health-only stubs share emission at cold start: burn or owner-uid instead? (b) responsiveness via unsigned /health: sign it / measure at audit time? | **Ronnie** |
 
 ## Waiting on Ronnie
 Order matters: test TAO can take days, and it needs a wallet address, which needs a machine with btcli. Wallets live on the VPS only (docs/03), so **rent the VPS early**.

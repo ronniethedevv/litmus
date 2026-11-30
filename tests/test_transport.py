@@ -78,3 +78,29 @@ async def test_oversized_responses_are_dropped() -> None:
     t = _transport(huge)
     assert await t.fetch_verdicts(MINER, 3) is None
     assert await t.ping(MINER) is False
+
+
+async def test_ping_requires_a_reply_signed_by_the_miner() -> None:
+    from litmus.chain.auth import sign_response
+
+    def reply(kp):
+        def handler(req: httpx.Request) -> httpx.Response:
+            body = f'{{"hotkey":"{BOB.ss58_address}"}}'.encode()
+            h = (
+                sign_response(
+                    types.SimpleNamespace(hotkey=kp, coldkey=kp, coldkeypub=kp),
+                    path="/health",
+                    body=body,
+                    receiver_ss58=ALICE.ss58_address,
+                )
+                if kp
+                else {}
+            )
+            return httpx.Response(200, content=body, headers=h)
+
+        return handler
+
+    assert await _transport(reply(BOB)).ping(MINER) is True
+    assert await _transport(reply(None)).ping(MINER) is False  # unsigned claim
+    eve = KP.create_from_uri("//Eve")
+    assert await _transport(reply(eve)).ping(MINER) is False  # someone else's server

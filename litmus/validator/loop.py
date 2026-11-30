@@ -45,6 +45,7 @@ class ChainView(Protocol):
     def miners(self) -> list[MinerInfo]: ...
     def publish_commitment(self, data: str) -> int: ...  # returns the inclusion block
     def set_weights(self, weights: dict[str, float]) -> None: ...
+    def owner_hotkey(self) -> str | None: ...  # D26 fallback recipient
 
 
 class MinerTransport(Protocol):
@@ -171,7 +172,8 @@ class EpochRunner:
         scores = update_scores(prev, skills, cfg.ema_alpha, nonresponsive=offline)
         for hk in hotkeys:
             scores.setdefault(hk, 0.0)
-        w = weights(scores, responsive=hotkeys)
+        owner = await asyncio.to_thread(self.chain.owner_hotkey)
+        w = weights(scores, responsive=hotkeys, owner=owner)
         reveal = make_reveal(epoch, secret, sched, hotkeys, verdicts=list(got.values()))
         self.store.save_scores(scores)
         self.store.save_reveal(reveal, w)

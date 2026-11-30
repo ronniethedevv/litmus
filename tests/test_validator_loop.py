@@ -101,6 +101,9 @@ class FakeChain:
         self.inclusion[len(self.inclusion)] = b
         return b
 
+    def owner_hotkey(self) -> str | None:
+        return ALICE.ss58_address  # the subnet owner (D26)
+
     def set_weights(self, weights: dict[str, float]) -> None:
         self.weights.append(weights)
 
@@ -244,6 +247,10 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
     assert set(res.schedule.audited_miners) == {BOB.ss58_address, CHARLIE.ss58_address}
     assert DAVE.ss58_address not in res.weights  # no endpoint -> not responsive, no weight
     assert abs(sum(res.weights.values()) - 1.0) < 1e-9
+    if all(v <= 0 for v in res.scores.values()):  # D26: nobody positive -> all to the owner
+        assert res.weights == {ALICE.ss58_address: 1.0}
+    else:
+        assert ALICE.ss58_address not in res.weights
     c = store.commitment(1)
     r = store.reveal(1)
     assert c is not None and r is not None

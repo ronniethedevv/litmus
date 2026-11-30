@@ -57,6 +57,14 @@ class SubtensorChain:
     def validator_permits(self) -> set[str]:
         return {n.hotkey for n in self.c.read("neurons", netuid=self.netuid) if n.validator_permit}
 
+    def owner_hotkey(self) -> str | None:
+        """D26: the subnet owner's hotkey. No public read exposes it in bittensor 11.3.7, so
+        this queries the SubtensorModule.SubnetOwnerHotkey storage item directly."""
+        from bittensor._generated import storage as st
+
+        hk = self.c.query(st.SubtensorModule.SubnetOwnerHotkey, [self.netuid])
+        return str(hk) if hk else None
+
     def finalized_block(self) -> int:
         return int(self.c.finalized_block)
 

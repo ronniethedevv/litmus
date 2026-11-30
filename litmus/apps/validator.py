@@ -129,7 +129,7 @@ async def amain(a: argparse.Namespace) -> None:
         return tasks
 
     if a.chain == "stub":
-        chain: Any = StubChain(parse_miners(a.miners), block_s=a.block_s)
+        chain: Any = StubChain(parse_miners(a.miners), block_s=a.block_s, owner=hotkey)
     else:
         from litmus.chain.client import SubtensorChain
 

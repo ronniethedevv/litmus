@@ -203,8 +203,15 @@ def create_miner_app(
             )
 
     @app.get("/health")
-    async def health() -> dict[str, str]:  # unauthenticated liveness + identity check
-        return {"hotkey": service.hotkey}
+    async def health(request: Request) -> Response:
+        """D27: a validator-signed request gets a reply signed by this miner's hotkey, so
+        only the real hotkey owner can count as responsive."""
+        caller = await _auth(request)
+        if isinstance(caller, JSONResponse):
+            return caller
+        body = json.dumps({"hotkey": service.hotkey}, separators=(",", ":")).encode()
+        headers = sign_response(body, "/health", caller)
+        return Response(content=body, media_type="application/json", headers=headers)
 
     @app.post("/audit")
     async def audit(request: Request) -> Response:
