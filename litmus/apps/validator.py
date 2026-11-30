@@ -150,15 +150,20 @@ async def amain(a: argparse.Namespace) -> None:
     serve = asyncio.create_task(server.serve())
     print(f"validator {hotkey}: gateway on {a.host}:{a.port} ({a.public_url})", flush=True)
     await asyncio.sleep(1.0)
-    epoch = a.first_epoch
-    for _ in range(a.epochs):
-        res = await runner.run_epoch(epoch)
+    done = 0
+    while done < a.epochs:
+        try:
+            res = await runner.run_next()
+        except Exception as e:  # Gate 2 M8: one bad epoch mustn't kill the validator
+            print(f"epoch failed: {e!r}; retrying at the next epoch", flush=True)
+            await asyncio.sleep(a.block_s * 10)
+            continue
         print(
-            f"epoch {epoch} done: audited {len(res.schedule.audited_miners)}, skills "
+            f"epoch {res.epoch} done: audited {len(res.schedule.audited_miners)}, skills "
             + ", ".join(f"{h[:8]}={s:+.3f}" for h, s in res.skills.items()),
             flush=True,
         )
-        epoch += 1
+        done += 1
     server.should_exit = True
     await serve
 
@@ -185,7 +190,6 @@ def main() -> None:
     ap.add_argument("--work-dir", default=None)
     ap.add_argument("--db", default="validator.sqlite")
     ap.add_argument("--epochs", type=int, default=1)
-    ap.add_argument("--first-epoch", type=int, default=1)
     ap.add_argument("--block-s", type=float, default=12.0)
     ap.add_argument("--poll-s", type=float, default=30.0)
     ap.add_argument("--set-weights", action="store_true", help="default is a dry run")

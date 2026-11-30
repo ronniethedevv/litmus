@@ -17,8 +17,9 @@ services:
     environment: *smoke
     command: >
       litmus.apps.validator --signer //Alice --port 8100 --public-url http://validator:8100
-      --engine fake --block-s 0.5 --poll-s 5 --db /tmp/validator.sqlite
+      --engine fake --block-s 0.5 --poll-s 5 --db /data/validator.sqlite
       --miners //HonestA=http://honest_a:8091,//HonestB=http://honest_b:8091,//HonestC=http://honest_c:8091,//NaiveRepeat=http://naive:8091,//Lazy=http://lazy:8091
+    volumes: [validator-data:/data]  # EMA state and the epoch audit trail survive restarts
     depends_on: [honest_a, honest_b, honest_c, naive, lazy]
   honest_a:
     <<: *miner
@@ -37,3 +38,6 @@ services:
   lazy:
     <<: *miner
     command: litmus.apps.miner --signer //Lazy --engine fake --validators //Alice --strategy lazy
+
+volumes:
+  validator-data:

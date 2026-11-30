@@ -263,3 +263,51 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
     )
     assert set(res2.schedule.audited_miners) == {BOB.ss58_address}
     _ = receipt_ok
+
+
+def test_store_is_insert_only_and_miner_replaces_job_on_new_commitment() -> None:
+    import sqlite3
+
+    from litmus.protocol import Commitment
+
+    st = Store()
+    c = Commitment(
+        epoch=7, h_seed="a" * 64, randomness_block=10, miners_hash="b" * 64, config_hash="c" * 64
+    )
+    st.save_commitment(c)
+    with pytest.raises(sqlite3.IntegrityError):
+        st.save_commitment(c.model_copy(update={"h_seed": "d" * 64}))
+    assert st.commitment(7) == c and st.has_epoch(7) and not st.has_epoch(8)
+
+
+async def test_run_next_uses_chain_epoch_ids_and_refuses_reruns() -> None:
+    clock = Clock()
+    chain = FakeChain(clock)
+    load_epoch, apps = build(clock)
+
+    def cf(m: MinerInfo) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=apps[m.endpoint]), base_url=m.endpoint or ""
+        )
+
+    store = Store()
+    runner = EpochRunner(
+        CFG,
+        chain,
+        SignedMinerTransport(signer(ALICE), ALICE.ss58_address, cf),
+        load_epoch,
+        store,
+        dry_run=True,
+        poll_s=60.0,
+        block_wait_s=6.0,
+        wall_clock=clock,
+        sleep=clock.sleep,
+        log=lambda s: None,
+    )
+    expected = chain.epoch_start_block()
+    res = await runner.run_next()
+    assert res.epoch == expected and store.has_epoch(expected)
+    chain.start = expected  # chain still reports the same epoch start: must not re-run
+    clock.t -= 10_000  # rewind so the start block is ahead again
+    with pytest.raises(RuntimeError, match="already committed"):
+        await runner.run_next()

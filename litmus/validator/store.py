@@ -30,11 +30,18 @@ class Store:
         self.db.commit()
 
     def save_commitment(self, c: Commitment) -> None:
+        """Insert-only: an epoch's commitment is never overwritten (Gate 2 C1); raises
+        sqlite3.IntegrityError if this epoch was already committed."""
         self.db.execute(
-            "INSERT OR REPLACE INTO epochs (epoch, commitment, created) VALUES (?, ?, ?)",
+            "INSERT INTO epochs (epoch, commitment, created) VALUES (?, ?, ?)",
             (c.epoch, c.model_dump_json(), time.time()),
         )
         self.db.commit()
+
+    def has_epoch(self, epoch: int) -> bool:
+        return (
+            self.db.execute("SELECT 1 FROM epochs WHERE epoch = ?", (epoch,)).fetchone() is not None
+        )
 
     def save_reveal(self, r: Reveal, weights: dict[str, float]) -> None:
         self.db.execute(

@@ -87,6 +87,14 @@ class EpochRunner:
         self.poll_s, self.block_wait_s = poll_s, block_wait_s
         self.wall_clock, self.sleep, self.log = wall_clock, sleep, log
 
+    async def run_next(self) -> EpochResult:
+        """Run the upcoming chain epoch; its id is the epoch's start block (Gate 2 C1), so ids
+        are unique and survive validator restarts."""
+        epoch = self.chain.epoch_start_block()
+        if self.store.has_epoch(epoch):
+            raise RuntimeError(f"epoch {epoch} already committed by this validator")
+        return await self.run_epoch(epoch)
+
     async def run_epoch(self, epoch: int) -> EpochResult:
         cfg = self.cfg
         miners = [m for m in self.chain.miners() if m.endpoint]

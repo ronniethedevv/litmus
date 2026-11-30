@@ -71,8 +71,12 @@ class MinerService:
 
     def accept(self, validator: str, batch: AuditBatch) -> bool:
         key = (validator, batch.epoch)
-        if key in self.jobs:
-            return False  # idempotent: a re-sent batch doesn't start a second audit
+        old = self.jobs.get(key)
+        if old is not None:
+            if old.batch.h_seed == batch.h_seed:
+                return False  # idempotent: a re-sent batch doesn't start a second audit
+            if old.task is not None:  # same epoch id, new commitment (e.g. validator restart)
+                old.task.cancel()
         window = max(1.0, batch.deadline_unix - self.wall_clock() - self.margin_s)
         job = EpochJob(batch=batch)
         self.jobs[key] = job

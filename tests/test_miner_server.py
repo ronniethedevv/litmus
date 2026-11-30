@@ -241,3 +241,20 @@ async def test_end_to_end_signed_audit_round_trip() -> None:
             assert (v.method or "").startswith("loglik-perm")
         assert ft.t <= batch.deadline_unix  # paced within the window
         _ = json.loads(r.content)
+
+
+async def test_same_epoch_new_commitment_replaces_job() -> None:
+    ft = FakeTime()
+    _, auditor, query_factory, batch = build_world(ft)
+    svc = MinerService(
+        BOB.ss58_address, auditor, query_factory, wall_clock=ft, sleep=ft.sleep, clock=ft
+    )
+    assert svc.accept(ALICE.ss58_address, batch) is True
+    assert svc.accept(ALICE.ss58_address, batch) is False  # resend: idempotent
+    first = svc.jobs[(ALICE.ss58_address, batch.epoch)].task
+    fresh = batch.model_copy(update={"h_seed": "1" * 64})
+    assert svc.accept(ALICE.ss58_address, fresh) is True  # restart: new job, old one cancelled
+    await asyncio.sleep(0)
+    assert first is not None and (first.cancelled() or first.done())
+    assert svc.jobs[(ALICE.ss58_address, batch.epoch)].batch.h_seed == "1" * 64
+    svc.jobs[(ALICE.ss58_address, batch.epoch)].task.cancel()  # type: ignore[union-attr]
