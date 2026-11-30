@@ -243,10 +243,14 @@ def evaluate_layout(
 
 
 def main() -> None:
-    global STAT
+    global STAT, BANKS
     ap = argparse.ArgumentParser()
     ap.add_argument("--stat", choices=["mmd", "loglik"], default="mmd")
-    STAT = ap.parse_args().stat
+    ap.add_argument("--banks", default=str(BANKS))
+    ap.add_argument("--tag", default="")
+    args = ap.parse_args()
+    STAT = args.stat
+    BANKS = Path(args.banks)
     cfg = LitmusConfig(_env_file=None, other_family_enabled=False)
     mix = cfg.effective_variant_mix()  # quantized, perturbed, mixed, evader
     ref_by_p, insts = load()
@@ -273,7 +277,7 @@ def main() -> None:
         "mixed decoys are synthesised from honest + quantized banks",
     }
     out["statistic"] = STAT
-    suffix = "" if STAT == "mmd" else "_loglik"
+    suffix = ("" if STAT == "mmd" else "_loglik") + args.tag
     path = Path("results") / f"{out['date']}_reference_miner_eval{suffix}.json"
     path.write_text(json.dumps(out, indent=2))
     print("wrote", path)
