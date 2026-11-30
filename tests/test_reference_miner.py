@@ -195,3 +195,29 @@ def test_loglik_test_null_and_both_directions() -> None:
         assert r.p_value < 0.01 and r.z > 2.5 and r.two_sided
     with pytest.raises(ValueError):
         loglik_test(px[:0].astype(float), px[:0], draw(py, 0.0), py)
+
+
+def test_rut_ranks_cvm_null_and_power() -> None:
+    from litmus.miner.engines.rut import cvm_statistic, randomised_ranks, rut_test
+
+    n = 30
+    exact = (2 * np.arange(1, n + 1) - 1) / (2 * n)
+    assert abs(cvm_statistic(exact) - 1 / (12 * n)) < 1e-12
+    rng = np.random.default_rng(0)
+    # ties: all-equal scores still give uniform ranks thanks to tie-breaking
+    tied = randomised_ranks([1.0] * 2000, [[1.0] * 4] * 2000, rng)
+    assert 0.45 < tied.mean() < 0.55 and tied.min() >= 0.0 and tied.max() <= 1.0
+    for m in (4, 32):  # exact null calibration at small and larger reference caches
+        rej = 0
+        for t in range(200):
+            tgt = rng.normal(size=n)
+            refs = rng.normal(size=(n, m))
+            rej += rut_test(tgt, refs, seed=t).p_value <= 0.05
+        assert 0.01 <= rej / 200 <= 0.10, (m, rej)
+    tgt = rng.normal(0.8, 1.0, size=n)  # substitute: shifted scores
+    r = rut_test(tgt, rng.normal(size=(n, 16)), seed=1)
+    assert r.p_value < 0.01 and r.z > 2.0
+    with pytest.raises(ValueError):
+        randomised_ranks([1.0], [[]], rng)
+    with pytest.raises(ValueError):
+        randomised_ranks([], [], rng)

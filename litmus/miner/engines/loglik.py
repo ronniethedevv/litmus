@@ -41,17 +41,25 @@ class LoglikScorer:
         return toks
 
     def score(self, prompt: str, completion: list[int]) -> float:
+        return self.scores(prompt, completion)[0]
+
+    def scores(self, prompt: str, completion: list[int]) -> tuple[float, float]:
+        """(mean log-likelihood at temperature T, mean log token-rank). Rank 1 = the most
+        likely next token; ranks don't depend on temperature (D18 / RUT log-rank)."""
         if not completion:
-            return 0.0
+            return 0.0, 0.0
         pt = self.prompt_tokens(prompt)
         toks = pt + list(completion)
         self.llm.reset()
         self.llm.eval(toks)
         logits = np.asarray(self.llm.scores[len(pt) - 1 : len(toks) - 1], dtype=np.float64)
+        idx = np.arange(len(completion))
+        chosen = logits[idx, completion]
+        ranks = 1.0 + np.sum(logits > chosen[:, None], axis=1)
         logits /= self.t
         logits -= logits.max(axis=1, keepdims=True)
         logp = logits - np.log(np.exp(logits).sum(axis=1, keepdims=True))
-        return float(logp[np.arange(len(completion)), completion].mean())
+        return float(logp[idx, completion].mean()), float(np.log(ranks).mean())
 
 
 def loglik_test(
