@@ -1,0 +1,54 @@
+"""Map a schedule entry to the model that answers each request (docs/02 §2.1, D10).
+
+| variant      | answered by                                              |
+|--------------|----------------------------------------------------------|
+| honest       | claimed model, no adapter                                |
+| perturbed    | claimed model + the task's secret LoRA                   |
+| quantized    | epoch quant mix + the task's secret LoRA                 |
+| other_family | other-family model + the task's secret LoRA (optional)   |
+| mixed(p)     | per request: with prob p the quantized route, else honest |
+| evader       | P1-T04                                                   |
+"""
+
+from __future__ import annotations
+
+import hashlib
+import random
+
+from litmus.decoys.engine import Route
+from litmus.decoys.substitutes import LoraSpec
+from litmus.protocol import ScheduleEntry, Variant
+
+SUPPORTED = frozenset(
+    {Variant.HONEST, Variant.PERTURBED, Variant.QUANTIZED, Variant.OTHER_FAMILY, Variant.MIXED}
+)
+
+
+def task_rng(entry: ScheduleEntry) -> random.Random:
+    """Secret per-task RNG for per-request choices (mixed routing). Seeded from the task's
+    secret lora_seed, so it is reproducible after the reveal."""
+    digest = hashlib.sha256(f"litmus-task-rng|{entry.lora_seed}".encode()).digest()
+    return random.Random(int.from_bytes(digest[:8], "big"))
+
+
+def route_for(
+    entry: ScheduleEntry, rng: random.Random, *, lora_rank: int, lora_b_std: float
+) -> Route:
+    if entry.real_endpoint or entry.variant is None:
+        raise ValueError("real endpoints are not served by the decoy farm")
+    if entry.variant is Variant.HONEST:
+        return Route("honest")
+    assert entry.lora_seed is not None  # guaranteed by ScheduleEntry validation (D10)
+    lora = LoraSpec(seed=entry.lora_seed, rank=lora_rank, b_std=lora_b_std)
+    match entry.variant:
+        case Variant.PERTURBED:
+            return Route("honest", lora)
+        case Variant.QUANTIZED:
+            return Route("quantmix", lora)
+        case Variant.OTHER_FAMILY:
+            return Route("other", lora)
+        case Variant.MIXED:
+            assert entry.mixed_p is not None
+            return Route("quantmix", lora) if rng.random() < entry.mixed_p else Route("honest")
+        case _:
+            raise NotImplementedError(f"variant {entry.variant} is not supported yet")

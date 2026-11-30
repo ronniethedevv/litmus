@@ -1,0 +1,194 @@
+"""OpenAI-compatible decoy server (docs/02 §2.1; architecture: decoys/server.py).
+
+Routes: ``POST /decoy/{token}/v1/chat/completions`` and ``/decoy/{token}/v1/completions``.
+The gateway (P1-T05) sits in front: opaque per-miner URLs, budget, temperature floor and
+secret seeds (D9), and response normalisation. Every variant goes through exactly the same
+code path and response builder, so the serving stack can't reveal the variant.
+"""
+
+from __future__ import annotations
+
+import random
+import secrets
+import time
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from litmus.decoys.engine import Engine
+from litmus.decoys.variants import SUPPORTED, route_for, task_rng
+from litmus.protocol import EpochSchedule, ScheduleEntry
+
+SYSTEM_FINGERPRINT = "fp_0a1b2c3d4e"
+
+
+class _Req(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    model: str | None = None
+    max_tokens: int | None = Field(default=None, ge=1)
+    temperature: float = Field(default=1.0, ge=0.0, le=2.0)
+    top_p: float = Field(default=1.0, gt=0.0, le=1.0)
+    seed: int | None = None
+    n: int = Field(default=1, ge=1, le=8)
+    stream: bool = False
+
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    role: str
+    content: str
+
+
+class ChatRequest(_Req):
+    messages: list[Message] = Field(min_length=1)
+
+
+class CompletionRequest(_Req):
+    prompt: str
+
+
+class DecoyFarm:
+    """Holds the current epoch's decoys and answers requests for them."""
+
+    def __init__(
+        self,
+        engine: Engine,
+        *,
+        claimed_model: str,
+        max_tokens_cap: int,
+        lora_rank: int,
+        lora_b_std: float,
+        has_other_family: bool = False,
+    ) -> None:
+        self.engine = engine
+        self.claimed_model = claimed_model
+        self.max_tokens_cap = max_tokens_cap
+        self.lora_rank = lora_rank
+        self.lora_b_std = lora_b_std
+        self.has_other_family = has_other_family
+        self._entries: dict[str, ScheduleEntry] = {}
+        self._rngs: dict[str, random.Random] = {}
+
+    def load_epoch(self, schedule: EpochSchedule) -> None:
+        entries = {e.token: e for e in schedule.entries if not e.real_endpoint}
+        for e in entries.values():
+            if e.variant not in SUPPORTED:
+                raise ValueError(f"unsupported variant {e.variant}")
+            if e.variant == "other_family" and not self.has_other_family:
+                raise ValueError("other_family decoy scheduled but no other-family model loaded")
+        self._entries = entries
+        self._rngs = {t: task_rng(e) for t, e in entries.items()}
+
+    def tokens(self) -> frozenset[str]:
+        return frozenset(self._entries)
+
+    def generate(
+        self,
+        token: str,
+        *,
+        messages: list[dict[str, str]] | None,
+        prompt: str | None,
+        req: _Req,
+    ) -> list[tuple[str, int, int, str]]:
+        entry = self._entries.get(token)
+        if entry is None:
+            raise KeyError(token)
+        max_tokens = min(req.max_tokens or self.max_tokens_cap, self.max_tokens_cap)
+        base_seed = req.seed if req.seed is not None else secrets.randbits(31)
+        out = []
+        for i in range(req.n):
+            route = route_for(
+                entry, self._rngs[token], lora_rank=self.lora_rank, lora_b_std=self.lora_b_std
+            )
+            c = self.engine.complete(
+                route,
+                messages=messages,
+                prompt=prompt,
+                max_tokens=max_tokens,
+                temperature=req.temperature,
+                top_p=req.top_p,
+                seed=base_seed + i,
+            )
+            out.append((c.text, c.prompt_tokens, c.completion_tokens, c.finish_reason))
+        return out
+
+
+def _error(status: int, message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status,
+        content={
+            "error": {
+                "message": message,
+                "type": "invalid_request_error",
+                "param": None,
+                "code": None,
+            }
+        },
+    )
+
+
+def create_decoy_app(farm: DecoyFarm) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.exception_handler(HTTPException)
+    async def _http_exc(_: Request, exc: HTTPException) -> JSONResponse:
+        return _error(exc.status_code, str(exc.detail))
+
+    def _run(token: str, req: _Req, messages: Any, prompt: Any) -> list[tuple[str, int, int, str]]:
+        if req.stream:
+            raise HTTPException(400, "Streaming is not supported.")
+        try:
+            return farm.generate(token, messages=messages, prompt=prompt, req=req)
+        except KeyError:
+            raise HTTPException(404, "The model endpoint does not exist.") from None
+
+    def _usage(results: list[tuple[str, int, int, str]]) -> dict[str, int]:
+        prompt_tokens = results[0][1]
+        completion = sum(r[2] for r in results)
+        return {
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion,
+            "total_tokens": prompt_tokens + completion,
+        }
+
+    @app.post("/decoy/{token}/v1/chat/completions")
+    def chat(token: str, req: ChatRequest) -> dict[str, Any]:
+        msgs = [{"role": m.role, "content": m.content} for m in req.messages]
+        results = _run(token, req, msgs, None)
+        return {
+            "id": "chatcmpl-" + secrets.token_hex(12),
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": farm.claimed_model,
+            "system_fingerprint": SYSTEM_FINGERPRINT,
+            "choices": [
+                {
+                    "index": i,
+                    "message": {"role": "assistant", "content": text},
+                    "logprobs": None,
+                    "finish_reason": fr,
+                }
+                for i, (text, _, _, fr) in enumerate(results)
+            ],
+            "usage": _usage(results),
+        }
+
+    @app.post("/decoy/{token}/v1/completions")
+    def completions(token: str, req: CompletionRequest) -> dict[str, Any]:
+        results = _run(token, req, None, req.prompt)
+        return {
+            "id": "cmpl-" + secrets.token_hex(12),
+            "object": "text_completion",
+            "created": int(time.time()),
+            "model": farm.claimed_model,
+            "system_fingerprint": SYSTEM_FINGERPRINT,
+            "choices": [
+                {"index": i, "text": text, "logprobs": None, "finish_reason": fr}
+                for i, (text, _, _, fr) in enumerate(results)
+            ],
+            "usage": _usage(results),
+        }
+
+    return app
