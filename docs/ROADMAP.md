@@ -10,13 +10,13 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P0-T01 | Scaffold repo: pyproject (core/dev/chain/llm extras), ruff, pytest, `litmus/config.py` with spec §9 params, `.env.example`, `.gitignore` (models/, .env, wallets) | `pytest -q` and `ruff check .` pass on an empty test | todo |
-| P0-T02 | `scripts/setup_cloud.sh` that installs core+dev in under 5 minutes | Script runs clean in a fresh cloud session | todo |
-| P0-T03 | Install `bittensor` v11 in a separate venv or extra. Record the exact version. Confirm by introspection: `bt.http_auth.sign/verify`, `bt.ServeAxon`, the subtensor/metagraph classes, the `set_weights` signature, and whether weight commit-reveal and a burn option exist | PROGRESS.md "API notes" lists each call with its signature and the source checked | todo |
-| P0-T04 | Use the Bittensor MCP and the migration guide to confirm the btcli v11 commands for: wallet create, testnet balance, subnet burn-cost, subnet create, start-call/activation, hotkey register, serve-axon, hparams get/set | A command cheat-sheet goes into `scripts/deploy/COMMANDS.md`, each command marked "verified via --help" or "from docs only" | todo |
-| P0-T05 | Confirm GGUF availability and file sizes for Qwen2.5-1.5B-Instruct (Q8_0, Q3_K_M, Q2_K) and Qwen2.5-0.5B-Instruct (Q8_0). Install llama-cpp-python from the CPU wheels. Write `scripts/fetch_models.sh` | Short generation from each model on CPU; timings logged in PROGRESS.md | todo |
-| P0-T06 | Check audit tooling: try `pip install model-equality-testing`; read the `sunblaze-ucb/llm-api-audit` structure. Decide whether to depend on the package or reimplement Hamming-MMD (around 100 lines) | Decision recorded with its reason | todo |
-| P0-T07 | Write the "Waiting on Ronnie" list: get test TAO (Discord #testnet-faucet, or `btcli wallet faucet --network test` if v11 supports it), check `burn-cost --network test`, choose a VPS | List in PROGRESS.md with exact commands | todo |
+| P0-T01 | Scaffold repo: pyproject (core/dev/chain/llm extras), ruff, pytest, `litmus/config.py` with spec §9 params, `.env.example`, `.gitignore` (models/, .env, wallets) | `pytest -q` and `ruff check .` pass on an empty test | done |
+| P0-T02 | `scripts/setup_cloud.sh` that installs core+dev in under 5 minutes | Script runs clean in a fresh cloud session | done |
+| P0-T03 | Install `bittensor` v11 in a separate venv or extra. Record the exact version. Confirm by introspection: `bt.http_auth.sign/verify`, `bt.ServeAxon`, the subtensor/metagraph classes, the `set_weights` signature, and whether weight commit-reveal and a burn option exist | PROGRESS.md "API notes" lists each call with its signature and the source checked | done |
+| P0-T04 | Use the Bittensor MCP and the migration guide to confirm the btcli v11 commands for: wallet create, testnet balance, subnet burn-cost, subnet create, start-call/activation, hotkey register, serve-axon, hparams get/set | A command cheat-sheet goes into `scripts/deploy/COMMANDS.md`, each command marked "verified via --help" or "from docs only" | done |
+| P0-T05 | Confirm the Qwen2.5-0.5B-Instruct Q8_0 GGUF (and the F16 source if custom quant mixes need it). Install llama-cpp-python from the CPU wheels. Write `scripts/fetch_models.sh`. Measure CPU throughput. Check that llama.cpp quantize (tensor-type overrides) and LoRA loading run on CPU, and propose the cheapest way to build secret substitutes (D1) | Timings in PROGRESS.md; substitute-generation proposal; proposed K, B, max_tokens, N and deadline so one epoch's decoy compute is ≤ 50% of the deadline on 4–8 vCPU (D4) | done |
+| P0-T06 | Check audit tooling: try `pip install model-equality-testing`; read the `sunblaze-ucb/llm-api-audit` structure. Decide whether to depend on the package or reimplement Hamming-MMD (around 100 lines) | Decision recorded with its reason | done |
+| P0-T07 | Write the "Waiting on Ronnie" list: get test TAO (Discord #testnet-faucet, or `btcli wallet faucet --network test` if v11 supports it), check `burn-cost --network test`, choose a VPS | List in PROGRESS.md with exact commands | done |
 
 **Gate 0:** API notes complete, models run on CPU, tooling decision made. Summarise for Ronnie and wait for approval.
 
@@ -25,16 +25,16 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 1: Decoys, gateway, scoring, simulator (Dec 3–11), the core of the score
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P1-T01 | `protocol/` models: AuditTask, AuditVerdict, EpochSchedule, Commitment | Round-trip JSON tests | todo |
-| P1-T02 | `scoring/skill.py`: clip, logloss, baseline, skill, EMA, weights, all-zero fallback | Spec §5.3 worked example reproduced exactly (A 49.5 / B 27.6 / C 23.0 / D 0 / E 0); 100% branch coverage | todo |
-| P1-T03 | Decoy server with variants honest / quantized / swapped / mixed(p) | Integration test: each variant answers OpenAI-style requests | todo |
-| P1-T04 | Evader (spec §2.3) and latency_masked variants | Tests: repeated prompt → honest; normal traffic → substitute; masked latency within ±15% of honest | todo |
-| P1-T05 | Gateway: opaque per-miner tokens, budget with 429, response normalisation | Test: the same decoy gets different tokens for different miners; the 121st request returns 429 | todo |
-| P1-T06 | **Leak test:** an automated script that tries to classify the variant from headers, IDs, usage fields and error bodies | Classifier is at chance (report the accuracy and CI in results/) | todo |
-| P1-T07 | Reference miner engine: Hamming-MMD MET, stealthy prompt pool and pacing, calibration fitted on a local sim | Offline: AUROC vs honest/substituted decoys reported in results/ (no target; report what we get) | todo |
-| P1-T08 | Adversarial miners: lazy, random, copier, naive_repeat, timing_only | Each runs in the sim | todo |
-| P1-T09 | `sim/run.py`: N miners × E epochs, outputs per-epoch skill, EMA and weights as CSV + PNG | 50-epoch run committed to results/; honest > naive_repeat > timing_only on masked decoys; lazy/random/copier ≈ 0 | todo |
-| P1-T10 | Commitment and reveal, plus `verify_schedule.py` for miners | Test: tampering with the schedule fails verification | todo |
+| P1-T01 | `protocol/` models: AuditTask, AuditVerdict, EpochSchedule, Commitment | Round-trip JSON tests | done |
+| P1-T02 | `scoring/skill.py`: clip, logloss, own-share baseline (D2), raw skill, EMA of raw skill, weights ∝ max(0, EMA) (D3), all-zero fallback | Spec §5.3 worked example reproduced exactly (A 49.5 / B 27.6 / C 23.0 / D 0 / E 0); 100% branch coverage | done |
+| P1-T03 | Decoy server with per-epoch secret substitutes and variants honest / quantized / perturbed / other_family / mixed(p); seeded serving settings | Integration test: each variant answers OpenAI-style requests; substitutes differ every epoch | done |
+| P1-T04 | Evader (spec §2.3) and latency_masked variants | Tests: repeated prompt → honest; normal traffic → substitute; masked latency within ±15% of honest | done |
+| P1-T05 | Gateway: opaque per-miner tokens, budget with 429, response normalisation | Test: the same decoy gets different tokens for different miners; the 121st request returns 429 | done |
+| P1-T06 | **Leak test:** an automated script that tries to classify the variant from fields constant by design: headers, IDs, `model`, system fingerprint, prompt-token usage, error bodies (D7) | Classifier is at chance (report the accuracy and CI in results/) | done |
+| P1-T07 | Reference miner engine: Hamming-MMD MET, stealthy prompt pool and pacing, calibration fitted on a local sim | Offline: AUROC vs honest/substituted decoys reported in results/ (no target; report what we get) | done |
+| P1-T08 | Adversarial miners: lazy, random, copier, naive_repeat, timing_only | Each runs in the sim | done |
+| P1-T09 | `sim/run.py`: N miners × E epochs, outputs per-epoch skill, EMA and weights as CSV + PNG | 50-epoch run committed to results/; honest > naive_repeat and honest > timing_only on masked decoys (no order between those two); lazy/random/copier ≈ 0; test: a uniformly random miner ends at ≈ 0 after 50 epochs (D3); check the provisional evader burst, benchmark list and variant mix (D5) | done |
+| P1-T10 | Commitment and reveal, plus `verify_schedule.py` for miners | Test: tampering with the schedule fails verification | done |
 
 **Gate 1:** the sim results match spec §6 predictions; the reviewer subagent's attack pass is logged. Approval.
 

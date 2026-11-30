@@ -2,21 +2,22 @@
 # Claude Code cloud environment setup for Litmus.
 # Keep it fast (under ~5 min): core + dev deps only. Models and bittensor are installed on demand.
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
-python3 --version
 if command -v uv >/dev/null 2>&1; then
-  uv venv .venv
+  uv venv --python 3.12 .venv
   # shellcheck disable=SC1091
   source .venv/bin/activate
-  if [ -f pyproject.toml ]; then uv pip install -e ".[dev]"; fi
+  uv pip install -e ".[dev]"
 else
-  python3 -m venv .venv
+  python3.12 -m venv .venv
   # shellcheck disable=SC1091
   source .venv/bin/activate
   python -m pip install --upgrade pip
-  if [ -f pyproject.toml ]; then pip install -e ".[dev]"; fi
+  pip install -e ".[dev]"
 fi
+python --version
 
-echo "Core env ready. Optional extras:"
-echo "  pip install -e '.[chain]'   # bittensor v11"
-echo "  pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu"
+echo "Core env ready (source .venv/bin/activate). Optional extras:"
+echo "  uv pip install -e '.[chain]'   # bittensor v11"
+echo "  uv pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --index-strategy unsafe-best-match"

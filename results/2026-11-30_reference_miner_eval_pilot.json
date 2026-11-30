@@ -1,0 +1,216 @@
+{
+  "date": "2026-11-30",
+  "layouts": {
+    "per1_B30": {
+      "samples_per_prompt": 1,
+      "budget": 30,
+      "n_audits": 176,
+      "auroc_per_type": {
+        "quantized": 0.7703125,
+        "perturbed_b0.02": 0.684375,
+        "perturbed_b0.05": 1.0,
+        "perturbed_b0.1": 1.0,
+        "mixed_p0.1": 0.425,
+        "mixed_p0.3": 0.59765625,
+        "mixed_p0.5": 0.5453125
+      },
+      "auroc_spec_mix": {
+        "b0.02": 0.690703125,
+        "b0.05": 0.8011718749999999,
+        "b0.1": 0.8011718749999999
+      },
+      "honest_false_positive_rate_p05": {
+        "fa_False": 0.0,
+        "fa_True": 0.0
+      },
+      "calibration": {
+        "b0.02": {
+          "a": -0.3926407890213237,
+          "b": 0.6273601089867041,
+          "heldout_expected_log_loss": 0.5651514848230207,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.10786018218623583
+        },
+        "b0.05": {
+          "a": -1.3451699499601069,
+          "b": 1.1353187536620537,
+          "heldout_expected_log_loss": 0.37839380760458374,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.2946178594046728
+        },
+        "b0.1": {
+          "a": -1.191020258569528,
+          "b": 0.8759774723087113,
+          "heldout_expected_log_loss": 0.3841327704296769,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.2888788965795796
+        }
+      }
+    },
+    "per2_B30": {
+      "samples_per_prompt": 2,
+      "budget": 30,
+      "n_audits": 176,
+      "auroc_per_type": {
+        "quantized": 0.7046875,
+        "perturbed_b0.02": 0.278125,
+        "perturbed_b0.05": 0.996875,
+        "perturbed_b0.1": 1.0,
+        "mixed_p0.1": 0.6703125,
+        "mixed_p0.3": 0.62265625,
+        "mixed_p0.5": 0.746875
+      },
+      "auroc_spec_mix": {
+        "b0.02": 0.5504427083333334,
+        "b0.05": 0.8020052083333333,
+        "b0.1": 0.8030989583333333
+      },
+      "honest_false_positive_rate_p05": {
+        "fa_False": 0.0,
+        "fa_True": 0.0
+      },
+      "calibration": {
+        "b0.02": {
+          "a": 0.10405751693479089,
+          "b": -0.2548254182775043,
+          "heldout_expected_log_loss": 0.750305170791874,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": -0.07729350378261746
+        },
+        "b0.05": {
+          "a": 0.09529497599835429,
+          "b": 0.734736589118737,
+          "heldout_expected_log_loss": 0.466529892943332,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.2064817740659245
+        },
+        "b0.1": {
+          "a": -0.0016316971603083665,
+          "b": 0.6210055214726129,
+          "heldout_expected_log_loss": 0.43137534950826834,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.24163631750098818
+        }
+      }
+    },
+    "per1_B60": {
+      "samples_per_prompt": 1,
+      "budget": 60,
+      "n_audits": 176,
+      "auroc_per_type": {
+        "quantized": 0.903125,
+        "perturbed_b0.02": 0.303125,
+        "perturbed_b0.05": 1.0,
+        "perturbed_b0.1": 1.0,
+        "mixed_p0.1": 0.446875,
+        "mixed_p0.3": 0.4015625,
+        "mixed_p0.5": 0.53828125
+      },
+      "auroc_spec_mix": {
+        "b0.02": 0.6049479166666666,
+        "b0.05": 0.8488541666666666,
+        "b0.1": 0.8488541666666666
+      },
+      "honest_false_positive_rate_p05": {
+        "fa_False": 0.15,
+        "fa_True": 0.0
+      },
+      "calibration": {
+        "b0.02": {
+          "a": -0.06438421409117559,
+          "b": 0.3355085805289089,
+          "heldout_expected_log_loss": 0.6216859490380935,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.05132571797116303
+        },
+        "b0.05": {
+          "a": -2.3354221379512863,
+          "b": 1.66802767519812,
+          "heldout_expected_log_loss": 0.3185901529837874,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.3544215140254691
+        },
+        "b0.1": {
+          "a": -2.2772668179328917,
+          "b": 1.61659992686453,
+          "heldout_expected_log_loss": 0.3192542840881389,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.35375738292111764
+        }
+      }
+    },
+    "per2_B60": {
+      "samples_per_prompt": 2,
+      "budget": 60,
+      "n_audits": 176,
+      "auroc_per_type": {
+        "quantized": 0.7921875,
+        "perturbed_b0.02": 0.684375,
+        "perturbed_b0.05": 1.0,
+        "perturbed_b0.1": 1.0,
+        "mixed_p0.1": 0.5484375,
+        "mixed_p0.3": 0.6359375,
+        "mixed_p0.5": 0.690625
+      },
+      "auroc_spec_mix": {
+        "b0.02": 0.7210156249999999,
+        "b0.05": 0.831484375,
+        "b0.1": 0.831484375
+      },
+      "honest_false_positive_rate_p05": {
+        "fa_False": 0.05,
+        "fa_True": 0.0
+      },
+      "calibration": {
+        "b0.02": {
+          "a": 1.138595108967022,
+          "b": 1.8132707391319944,
+          "heldout_expected_log_loss": 0.7387922147010941,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": -0.06578054769183761
+        },
+        "b0.05": {
+          "a": 0.6189140566166202,
+          "b": 1.5820159299494205,
+          "heldout_expected_log_loss": 0.5171858555500883,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.15582581145916818
+        },
+        "b0.1": {
+          "a": 0.6081638288185756,
+          "b": 1.5619324154360004,
+          "heldout_expected_log_loss": 0.5146549149306666,
+          "baseline_log_loss": 0.6730116670092565,
+          "expected_skill_per_task": 0.1583567520785899
+        }
+      }
+    }
+  },
+  "config": {
+    "L": 32,
+    "audits_per_instance": 4,
+    "n_perm": 200,
+    "mixed_ps": [
+      0.1,
+      0.3,
+      0.5
+    ],
+    "variant_mix": {
+      "quantized": 0.25,
+      "perturbed": 0.35,
+      "mixed": 0.2,
+      "evader": 0.2
+    },
+    "pi": 0.6,
+    "n_instances": {
+      "honest": 10,
+      "perturbed": 6,
+      "quantized": 4
+    },
+    "ref_samples_per_prompt": 4,
+    "temperature": 0.7,
+    "max_tokens": 32,
+    "note": "evader under stealthy audits (distinct prompts, <= 2 each, paced) always serves the substitute, so it is scored as quantized; mixed decoys are synthesised from honest + quantized banks"
+  },
+  "statistic": "mmd"
+}

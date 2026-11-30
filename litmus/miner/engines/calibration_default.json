@@ -1,0 +1,15 @@
+{
+  "a": -1.9062173132724478,
+  "b": 1.1637228252977687,
+  "lo": 0.02,
+  "hi": 0.98,
+  "provenance": {
+    "source": "results/2026-11-30_calibration_split.json",
+    "test": "mean-log-likelihood permutation test (D19)",
+    "budget": 30,
+    "ref_per_prompt": 32,
+    "fitted_on": "calibration half of bank instances (M3); the simulator uses the other half",
+    "heldout_expected_skill_per_task": 0.2791264271569727,
+    "heldout_spec_auroc": 0.8811817708333334
+  }
+}

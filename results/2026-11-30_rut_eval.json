@@ -1,0 +1,494 @@
+{
+  "date": "2026-11-30",
+  "results": {
+    "rut_logrank_B30_m4": {
+      "auroc_per_type": {
+        "quantized": 0.9375,
+        "perturbed_b0.02": 0.5666666666666667,
+        "perturbed_b0.05": 0.99375,
+        "mixed_p0.1": 0.496875,
+        "mixed_p0.3": 0.61796875,
+        "mixed_p0.5": 0.63125
+      },
+      "auroc_spec_ladder": 0.8113541666666667,
+      "honest_fpr_p05": 0.1,
+      "expected_skill_per_task": 0.11918578798487267,
+      "heldout_log_loss": 0.5538258790243838,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.39584341656735256,
+        "b": 0.557188158267032
+      }
+    },
+    "rut_loglik_B30_m4": {
+      "auroc_per_type": {
+        "quantized": 0.959375,
+        "perturbed_b0.02": 0.6489583333333333,
+        "perturbed_b0.05": 0.996875,
+        "mixed_p0.1": 0.5703125,
+        "mixed_p0.3": 0.6703125,
+        "mixed_p0.5": 0.71875
+      },
+      "auroc_spec_ladder": 0.8503645833333333,
+      "honest_fpr_p05": 0.1,
+      "expected_skill_per_task": 0.18333241041230186,
+      "heldout_log_loss": 0.48967925659695466,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.47857822787179055,
+        "b": 0.514707848026596
+      }
+    },
+    "perm_loglik_B30_m4": {
+      "auroc_per_type": {
+        "quantized": 0.97578125,
+        "perturbed_b0.02": 0.684375,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.5,
+        "mixed_p0.3": 0.65546875,
+        "mixed_p0.5": 0.7703125
+      },
+      "auroc_spec_ladder": 0.8622526041666667,
+      "honest_fpr_p05": 0.15,
+      "expected_skill_per_task": 0.22579368643177689,
+      "heldout_log_loss": 0.44721798057747963,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -1.6074520403897747,
+        "b": 1.1271542300214796
+      }
+    },
+    "rut_logrank_B30_m8": {
+      "auroc_per_type": {
+        "quantized": 0.98828125,
+        "perturbed_b0.02": 0.58125,
+        "perturbed_b0.05": 0.9989583333333333,
+        "mixed_p0.1": 0.5375,
+        "mixed_p0.3": 0.571875,
+        "mixed_p0.5": 0.64765625
+      },
+      "auroc_spec_ladder": 0.8383984375,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.21852804497329664,
+      "heldout_log_loss": 0.4544836220359599,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.5242164574629601,
+        "b": 0.5966554670712325
+      }
+    },
+    "rut_loglik_B30_m8": {
+      "auroc_per_type": {
+        "quantized": 0.9953125,
+        "perturbed_b0.02": 0.596875,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.45,
+        "mixed_p0.3": 0.59609375,
+        "mixed_p0.5": 0.7078125
+      },
+      "auroc_spec_ladder": 0.8442708333333333,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.22849279330684402,
+      "heldout_log_loss": 0.4445188737024125,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.6614914686172081,
+        "b": 0.546190661058098
+      }
+    },
+    "perm_loglik_B30_m8": {
+      "auroc_per_type": {
+        "quantized": 0.99765625,
+        "perturbed_b0.02": 0.5645833333333333,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.4578125,
+        "mixed_p0.3": 0.634375,
+        "mixed_p0.5": 0.7984375
+      },
+      "auroc_spec_ladder": 0.8487890625,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.2385808210450685,
+      "heldout_log_loss": 0.434430845964188,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -1.688499880819017,
+        "b": 1.2062053360870117
+      }
+    },
+    "rut_logrank_B30_m16": {
+      "auroc_per_type": {
+        "quantized": 0.9765625,
+        "perturbed_b0.02": 0.6322916666666667,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.51015625,
+        "mixed_p0.3": 0.53359375,
+        "mixed_p0.5": 0.76640625
+      },
+      "auroc_spec_ladder": 0.84578125,
+      "honest_fpr_p05": 0.075,
+      "expected_skill_per_task": 0.22623481101306542,
+      "heldout_log_loss": 0.4467768559961911,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.5912182026757732,
+        "b": 0.6603190568437677
+      }
+    },
+    "rut_loglik_B30_m16": {
+      "auroc_per_type": {
+        "quantized": 0.99375,
+        "perturbed_b0.02": 0.55625,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.484375,
+        "mixed_p0.3": 0.59453125,
+        "mixed_p0.5": 0.78125
+      },
+      "auroc_spec_ladder": 0.8435416666666666,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.2612493329682677,
+      "heldout_log_loss": 0.41176233404098883,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.7209152292098255,
+        "b": 0.6112690623072586
+      }
+    },
+    "perm_loglik_B30_m16": {
+      "auroc_per_type": {
+        "quantized": 0.99921875,
+        "perturbed_b0.02": 0.5677083333333334,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.5328125,
+        "mixed_p0.3": 0.69921875,
+        "mixed_p0.5": 0.8625
+      },
+      "auroc_spec_ladder": 0.8636328125000001,
+      "honest_fpr_p05": 0.075,
+      "expected_skill_per_task": 0.281186281342127,
+      "heldout_log_loss": 0.39182538566712954,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -1.8326319563054885,
+        "b": 1.2169731802010075
+      }
+    },
+    "rut_logrank_B30_m32": {
+      "auroc_per_type": {
+        "quantized": 0.98046875,
+        "perturbed_b0.02": 0.6635416666666667,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.5296875,
+        "mixed_p0.3": 0.67109375,
+        "mixed_p0.5": 0.80078125
+      },
+      "auroc_spec_ladder": 0.8657682291666666,
+      "honest_fpr_p05": 0.025,
+      "expected_skill_per_task": 0.20835713842898357,
+      "heldout_log_loss": 0.46465452858027295,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.6153574306643763,
+        "b": 0.8620849700783478
+      }
+    },
+    "rut_loglik_B30_m32": {
+      "auroc_per_type": {
+        "quantized": 0.9921875,
+        "perturbed_b0.02": 0.68125,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.4890625,
+        "mixed_p0.3": 0.73984375,
+        "mixed_p0.5": 0.83671875
+      },
+      "auroc_spec_ladder": 0.8784114583333333,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.2758698605703549,
+      "heldout_log_loss": 0.3971418064389016,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.6884686180228033,
+        "b": 0.6380474597808972
+      }
+    },
+    "perm_loglik_B30_m32": {
+      "auroc_per_type": {
+        "quantized": 0.99296875,
+        "perturbed_b0.02": 0.7302083333333333,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.63125,
+        "mixed_p0.3": 0.7859375,
+        "mixed_p0.5": 0.89765625
+      },
+      "auroc_spec_ladder": 0.9039453125,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.32207876273082664,
+      "heldout_log_loss": 0.3509329042784299,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -2.0131848038514297,
+        "b": 1.4952269280761623
+      }
+    },
+    "rut_logrank_B60_m4": {
+      "auroc_per_type": {
+        "quantized": 0.99609375,
+        "perturbed_b0.02": 0.728125,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.53515625,
+        "mixed_p0.3": 0.6875,
+        "mixed_p0.5": 0.853125
+      },
+      "auroc_spec_ladder": 0.8890494791666667,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.2629994417699673,
+      "heldout_log_loss": 0.4100122252392892,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.7352453588982927,
+        "b": 0.6216734121348243
+      }
+    },
+    "rut_loglik_B60_m4": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.7791666666666667,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.50625,
+        "mixed_p0.3": 0.68828125,
+        "mixed_p0.5": 0.90625
+      },
+      "auroc_spec_ladder": 0.90140625,
+      "honest_fpr_p05": 0.025,
+      "expected_skill_per_task": 0.3088128536073459,
+      "heldout_log_loss": 0.3641988134019106,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.9471586467867863,
+        "b": 0.7929403666631902
+      }
+    },
+    "perm_loglik_B60_m4": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.8052083333333333,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.49296875,
+        "mixed_p0.3": 0.7796875,
+        "mixed_p0.5": 0.940625
+      },
+      "auroc_spec_ladder": 0.9134635416666667,
+      "honest_fpr_p05": 0.025,
+      "expected_skill_per_task": 0.33525327330441435,
+      "heldout_log_loss": 0.3377583937048422,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -2.4702104291703324,
+        "b": 1.5288956907349673
+      }
+    },
+    "rut_logrank_B60_m8": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.696875,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.5546875,
+        "mixed_p0.3": 0.67578125,
+        "mixed_p0.5": 0.86796875
+      },
+      "auroc_spec_ladder": 0.8868489583333333,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.3013863342009468,
+      "heldout_log_loss": 0.3716253328083097,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.8136056092649324,
+        "b": 0.6654997945628309
+      }
+    },
+    "rut_loglik_B60_m8": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.7875,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.5203125,
+        "mixed_p0.3": 0.74765625,
+        "mixed_p0.5": 0.88828125
+      },
+      "auroc_spec_ladder": 0.9065625,
+      "honest_fpr_p05": 0.025,
+      "expected_skill_per_task": 0.32890868245084487,
+      "heldout_log_loss": 0.34410298455841165,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -1.0163180198892048,
+        "b": 0.7342441579932284
+      }
+    },
+    "perm_loglik_B60_m8": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.778125,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.5203125,
+        "mixed_p0.3": 0.78046875,
+        "mixed_p0.5": 0.953125
+      },
+      "auroc_spec_ladder": 0.9114322916666667,
+      "honest_fpr_p05": 0.075,
+      "expected_skill_per_task": 0.3524372393719509,
+      "heldout_log_loss": 0.32057442763730565,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -2.228808143391411,
+        "b": 1.3541630920318934
+      }
+    },
+    "rut_logrank_B60_m16": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.7302083333333333,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.55625,
+        "mixed_p0.3": 0.64453125,
+        "mixed_p0.5": 0.9390625
+      },
+      "auroc_spec_ladder": 0.8954427083333334,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.2837056203657516,
+      "heldout_log_loss": 0.38930604664350493,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.9965112414727072,
+        "b": 0.665110261702224
+      }
+    },
+    "rut_loglik_B60_m16": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.7583333333333333,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.61484375,
+        "mixed_p0.3": 0.7109375,
+        "mixed_p0.5": 0.95
+      },
+      "auroc_spec_ladder": 0.9094270833333333,
+      "honest_fpr_p05": 0.1,
+      "expected_skill_per_task": 0.3125334205386971,
+      "heldout_log_loss": 0.3604782464705594,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -1.0994560289494717,
+        "b": 0.5745077207726176
+      }
+    },
+    "perm_loglik_B60_m16": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.775,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.6546875,
+        "mixed_p0.3": 0.78984375,
+        "mixed_p0.5": 0.96953125
+      },
+      "auroc_spec_ladder": 0.9215625000000001,
+      "honest_fpr_p05": 0.075,
+      "expected_skill_per_task": 0.34487795998158494,
+      "heldout_log_loss": 0.3281337070276716,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -2.4501323144756775,
+        "b": 1.397927197697947
+      }
+    },
+    "rut_logrank_B60_m32": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.7729166666666667,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.65078125,
+        "mixed_p0.3": 0.76015625,
+        "mixed_p0.5": 0.90859375
+      },
+      "auroc_spec_ladder": 0.9148958333333334,
+      "honest_fpr_p05": 0.025,
+      "expected_skill_per_task": 0.3274474327518188,
+      "heldout_log_loss": 0.3455642342574377,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -0.9751186013349529,
+        "b": 0.8024962567914071
+      }
+    },
+    "rut_loglik_B60_m32": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.7229166666666667,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.62890625,
+        "mixed_p0.3": 0.7890625,
+        "mixed_p0.5": 0.95078125
+      },
+      "auroc_spec_ladder": 0.9094270833333333,
+      "honest_fpr_p05": 0.1,
+      "expected_skill_per_task": 0.328982744324869,
+      "heldout_log_loss": 0.3440289226843875,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -1.1482325085389908,
+        "b": 0.6774937959342946
+      }
+    },
+    "perm_loglik_B60_m32": {
+      "auroc_per_type": {
+        "quantized": 1.0,
+        "perturbed_b0.02": 0.725,
+        "perturbed_b0.05": 1.0,
+        "mixed_p0.1": 0.6515625,
+        "mixed_p0.3": 0.87421875,
+        "mixed_p0.5": 0.9734375
+      },
+      "auroc_spec_ladder": 0.9184895833333334,
+      "honest_fpr_p05": 0.05,
+      "expected_skill_per_task": 0.34646713626552705,
+      "heldout_log_loss": 0.32654453074372947,
+      "baseline_log_loss": 0.6730116670092565,
+      "calibration_all_audits": {
+        "a": -2.364728790417297,
+        "b": 1.362222955956198
+      }
+    }
+  },
+  "config": {
+    "audits_per_endpoint": 4,
+    "budgets": [
+      30,
+      60
+    ],
+    "ref_per_prompt": [
+      4,
+      8,
+      16,
+      32
+    ],
+    "samples_per_prompt": 1,
+    "variant_mix": {
+      "quantized": 0.25,
+      "perturbed": 0.35,
+      "mixed": 0.2,
+      "evader": 0.2
+    },
+    "pi": 0.6,
+    "perturbed_b_stds": [
+      0.02,
+      0.05
+    ],
+    "temperature": 0.7,
+    "max_tokens": 32,
+    "n_instances": {
+      "honest": 10,
+      "perturbed": 12,
+      "quantized": 8
+    },
+    "note": "evader under stealthy audits is scored as quantized; mixed decoys synthesised from honest + quantized banks"
+  }
+}

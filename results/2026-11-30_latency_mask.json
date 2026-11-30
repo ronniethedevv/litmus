@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-30",
+  "n_requests_per_condition": 16,
+  "max_tokens": 32,
+  "temperature": 0.7,
+  "calibration_requests": 8,
+  "mean_latency_s": {
+    "honest": 2.254544944062445,
+    "perturbed": 2.0907802018125494,
+    "perturbed_masked": 2.202836811187524,
+    "quantized": 2.0642980408126164,
+    "quantized_masked": 2.2931954782499417
+  },
+  "stdev_latency_s": {
+    "honest": 0.3308507871718898,
+    "perturbed": 0.27520154975293154,
+    "perturbed_masked": 0.40274999425740976,
+    "quantized": 0.40607468398958746,
+    "quantized_masked": 0.254096304967918
+  },
+  "ratio_to_honest": {
+    "honest": 1.0,
+    "perturbed": 0.9273623962648492,
+    "perturbed_masked": 0.9770649358704959,
+    "quantized": 0.9156162738068887,
+    "quantized_masked": 1.0171433859809653
+  },
+  "unmaskable_responses": 27
+}

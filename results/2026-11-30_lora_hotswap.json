@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-30",
+  "n_prompts": 6,
+  "max_tokens": 32,
+  "decoding": "greedy",
+  "lora": {
+    "rank": 8,
+    "b_std": 0.01
+  },
+  "adapters_differ_from_each_other": [
+    3,
+    5
+  ],
+  "results": [
+    {
+      "adapter": "lora_1",
+      "prompts_differ_from_separate_instance": 0
+    },
+    {
+      "adapter": "lora_2",
+      "prompts_differ_from_separate_instance": 0
+    },
+    {
+      "adapter": "none",
+      "prompts_differ_from_separate_instance": 0
+    },
+    {
+      "adapter": "lora_3",
+      "prompts_differ_from_separate_instance": 0
+    },
+    {
+      "adapter": "lora_1",
+      "prompts_differ_from_separate_instance": 0
+    }
+  ],
+  "max_swap_s": 4.4440000237955246e-05
+}

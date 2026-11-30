@@ -1,0 +1,98 @@
+{
+  "date": "2026-11-30",
+  "n_prompts": 12,
+  "max_tokens": 32,
+  "decoding": "greedy unless noted",
+  "honest_load_s": 0.479043615999899,
+  "serving_variation": [
+    {
+      "n_threads": 2,
+      "n_batch": 32,
+      "greedy_differs": 0
+    },
+    {
+      "n_threads": 3,
+      "n_batch": 512,
+      "greedy_differs": 0
+    },
+    {
+      "n_threads": 1,
+      "n_batch": 8,
+      "greedy_differs": 0
+    },
+    {
+      "note": "temp 0.7, same seed, (4,128) vs (2,32)",
+      "differs": 0
+    }
+  ],
+  "quant_mix": {
+    "build_s": 6.037991864000105,
+    "load_s": 0.30787674499993045,
+    "rules": [
+      [
+        "blk\\.0\\.ffn_.*",
+        "Q5_1"
+      ],
+      [
+        "blk\\.1\\.attn_.*",
+        "Q5_1"
+      ],
+      [
+        "blk\\.4\\.attn_.*",
+        "Q4_0"
+      ],
+      [
+        "blk\\.5\\.attn_.*",
+        "Q4_1"
+      ],
+      [
+        "blk\\.11\\.ffn_.*",
+        "Q4_0"
+      ],
+      [
+        "blk\\.12\\.attn_.*",
+        "Q5_1"
+      ],
+      [
+        "blk\\.19\\.ffn_.*",
+        "Q4_1"
+      ],
+      [
+        "blk\\.23\\.attn_.*",
+        "Q4_0"
+      ]
+    ],
+    "size_bytes": 655583072,
+    "greedy_differs": 9
+  },
+  "random_lora": [
+    {
+      "rank": 8,
+      "b_std": 0.002,
+      "build_s": 0.028909595000186528,
+      "load_s": 1.2169986569999764,
+      "size_bytes": 5806624,
+      "greedy_differs": 5,
+      "example": "The sky is blue because of the scattering of sunlight by tiny particles in the Earth's atmosphere, such as water vapor, "
+    },
+    {
+      "rank": 8,
+      "b_std": 0.01,
+      "build_s": 0.1024895989999095,
+      "load_s": 0.7191789149999295,
+      "size_bytes": 5806624,
+      "greedy_differs": 10,
+      "example": "The sky is blue because of the scattering of sunlight by tiny particles in the Earth's atmosphere, particularly water va"
+    },
+    {
+      "rank": 8,
+      "b_std": 0.05,
+      "build_s": 0.02774747000012212,
+      "load_s": 1.0046231269998316,
+      "size_bytes": 5806624,
+      "greedy_differs": 10,
+      "example": "The sky is blue because it is composed of various colors of sunlight scattered through the Earth's atmosphere. The prima"
+    }
+  ],
+  "honest_example": "The sky is blue because of the scattering of sunlight by tiny particles in the Earth's atmosphere, such as water vapor, "
+}

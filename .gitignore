@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Secrets and wallets (never commit)
+.env
+.env.*
+!.env.example
+wallets/
+.bittensor/
+
+# Models and large files
+models/
+*.gguf
+*.safetensors
+
+# Scratch results
+results/tmp/
+.venv-*/

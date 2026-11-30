@@ -1,0 +1,71 @@
+{
+  "date": "2026-11-30",
+  "method": "perm_loglik (D19)",
+  "budget": 30,
+  "ref_per_prompt": 32,
+  "audits": {
+    "honest": 200,
+    "quantized": 80,
+    "perturbed_0.02": 80,
+    "perturbed_0.05": 80,
+    "mixed_0.1": 40,
+    "mixed_0.3": 40,
+    "mixed_0.5": 40
+  },
+  "fit_on": "calibration half",
+  "evaluated_on": "simulation half",
+  "calibration": {
+    "a": -1.9062173132724478,
+    "b": 1.1637228252977687
+  },
+  "heldout": {
+    "spec_auroc": 0.8811817708333334,
+    "expected_skill_per_task": 0.2791264271569727,
+    "honest_fpr_p05": 0.04,
+    "auroc_quantized": 0.9981875,
+    "auroc_perturbed_0.02": 0.6799375,
+    "auroc_perturbed_0.05": 1.0,
+    "auroc_mixed_0.1": 0.539125,
+    "auroc_mixed_0.3": 0.69775,
+    "auroc_mixed_0.5": 0.83325
+  },
+  "heldout_bootstrap_95ci": {
+    "spec_auroc": [
+      0.8606188411458334,
+      0.9005203255208334
+    ],
+    "expected_skill_per_task": [
+      0.25555237066598097,
+      0.30205811263503607
+    ],
+    "honest_fpr_p05": [
+      0.015,
+      0.07
+    ],
+    "auroc_quantized": [
+      0.99525,
+      0.99975
+    ],
+    "auroc_perturbed_0.02": [
+      0.608121875,
+      0.74645
+    ],
+    "auroc_perturbed_0.05": [
+      1.0,
+      1.0
+    ],
+    "auroc_mixed_0.1": [
+      0.4352375,
+      0.635584375
+    ],
+    "auroc_mixed_0.3": [
+      0.609625,
+      0.78505
+    ],
+    "auroc_mixed_0.5": [
+      0.740659375,
+      0.903590625
+    ]
+  },
+  "split": "litmus.sim.env.split_of: alternate within honest / perturbed-per-b; whole quant mixes alternate within base type"
+}

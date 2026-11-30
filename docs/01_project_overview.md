@@ -8,11 +8,11 @@ Pay-as-you-go AI is sold through layers of providers, routers and resellers. The
 
 Evidence (cite these exact sources; don't embellish):
 - **Model Equality Testing** (Gao, Liang, Guestrin, ICLR 2025, arXiv 2410.20247): **11 of 31** commercial Llama endpoints served output distributions different from Meta's reference weights.
-- **Shadow API audits** (CISPA, March 2026, arXiv 2603.01919, as reported by dev.to): 17 shadow LLM APIs audited, with performance gaps of up to 47 points against the official endpoints they resell. Shadow APIs typically charge 50–90% below official rates.
+- **Shadow API audits** (Zhang et al., CISPA, "Real Money, Fake Models", arXiv 2603.01919, March 2026): 17 shadow LLM APIs audited against the official APIs they resell. On MedQA, Gemini-2.5-flash scored 83.82% through the official API and about 37% through shadow APIs.
 - **Boundary-probe audit** (arXiv 2605.29524): detects mixed-routing substitution at only 5–10% substituted traffic. **7 of 27** platform–model cells in a six-platform shadow-API audit were statistically inconsistent with their reference endpoints.
 - **Cai et al.** (arXiv 2504.04715, Berkeley): formalizes model-substitution auditing. Software detection is weak against adversaries; the authors point to TEEs as the most actionable defense for providers that cooperate.
-- **Malicious router study** (April 2026): 9 routers injected malicious code, 17 touched researcher-owned AWS canary credentials, and 1 drained ETH from a researcher-owned key.
-- **Dragos canary study** (Jul–Nov 2026): about 2 million prompts carrying canary secrets; evidence that data from at least 3 AI providers was exposed.
+- **Malicious router study** (Liu et al., "Your Agent Is Mine", arXiv 2604.08407, April 2026): 9 routers injected malicious code, 17 touched researcher-owned AWS canary credentials, and 1 drained ETH from a researcher-owned key. *These figures come from secondary coverage; check them against the paper before using them in the pitch.*
+- **Dragos canary study** (HD Moore, Dragos, Jul–Nov 2026, https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens): about 2 million prompts carrying canary secrets; evidence that data from at least 3 AI providers was exposed.
 
 ## Why existing subnets don't cover this
 Several Bittensor subnets already verify inference. Each one verifies **its own miners**:
@@ -48,7 +48,7 @@ A calibrated probability, per endpoint per epoch, that the endpoint is not servi
 ## Judging map (Track 1)
 | Criterion | Weight | Where we earn it |
 |---|---|---|
-| Incentive mechanism design | 30% | docs/02. Decoy ground truth, log-loss skill over a baseline, pay proportional to score (not rank), hidden assignments per miner, committed schedules, an evader decoy that rewards stealthy auditing |
+| Incentive mechanism design | 30% | docs/02. Decoy ground truth, log-loss skill over a baseline, pay proportional to score (not rank), hidden assignments per miner, committed schedules, secret per-epoch substitutes, an evader decoy that rewards stealthy auditing |
 | Technical execution | 25% | Working testnet subnet; the simulator and live run show the same miner ranking the spec predicts; adversarial miners shown earning zero |
 | Market relevance | 15% | The evidence above, plus a clear difference from SN53, SN96, SN2 and SN28 |
 | Suitability for Bittensor | 10% | Auditor fingerprinting argument and competition on methods |
@@ -58,4 +58,6 @@ A calibrated probability, per endpoint per epoch, that the endpoint is not servi
 ## Claims to avoid (unverified; keep them out of the pitch)
 - "OpenRouter dropped providers because of the Dragos research." This couldn't be verified.
 - Any market size figure without a source.
+- "Shadow APIs typically charge 50–90% below official rates." Previously sourced to dev.to; not confirmed in arXiv 2603.01919 (only search summaries were checked, because arxiv.org is blocked from the cloud session).
+- "Performance gaps of up to 47 points." Use the paper's exact MedQA figures instead.
 - Any statement that a named provider cheats, unless our own committed results show it and the wording is statistical ("inconsistent with reference at p < x").
