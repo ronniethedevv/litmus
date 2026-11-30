@@ -148,6 +148,38 @@ def _sources_for(
     return h, rng.choice(quantized)  # quantized, mixed, evader, other_family -> quant rung
 
 
+def split_of(stems: dict[str, dict[str, object]]) -> dict[str, str]:
+    """Deterministic calibration/simulation split of bank instances (Gate 1 review M3).
+
+    Within each group (honest; perturbed per b_std; quantized per quant mix), sorted members
+    alternate cal/sim. Quantized instances are grouped by mix first, and whole mixes alternate,
+    so no quant mix appears on both sides. Returns stem -> "cal" | "sim"."""
+    groups: dict[str, list[str]] = defaultdict(list)
+    mixes: dict[str, list[str]] = defaultdict(list)
+    for stem, meta in stems.items():
+        kind = str(meta["kind"])
+        if kind == "quantized":
+            mixes[stem.rsplit("_", 1)[0]].append(stem)
+        elif kind == "perturbed":
+            groups[f"perturbed_{meta['b_std']}"].append(stem)
+        elif kind == "honest":
+            groups["honest"].append(stem)
+    out: dict[str, str] = {}
+    for members in groups.values():
+        for i, stem in enumerate(sorted(members)):
+            out[stem] = "cal" if i % 2 == 0 else "sim"
+    # balance quantized mixes by base type, alternating within each base
+    by_base: dict[str, list[str]] = defaultdict(list)
+    for mix, members in mixes.items():
+        base = str(stems[members[0]].get("base") or "Q3_K_M")  # pilot mix: Q3_K_M base
+        by_base[base].append(mix)
+    for mixes_of_base in by_base.values():
+        for i, mix in enumerate(sorted(mixes_of_base)):
+            for stem in mixes[mix]:
+                out[stem] = "cal" if i % 2 == 0 else "sim"
+    return out
+
+
 @dataclass
 class BankWorld:
     """Endpoints backed by scored real-model sample banks."""
@@ -168,7 +200,9 @@ class BankWorld:
         latency_json: str | Path,
         ladder: tuple[float, ...],
         repeat_banks: str | Path | None = None,
+        split: str | None = None,
     ) -> BankWorld:
+        """``split`` = "sim" or "cal" keeps only that half of the decoy instances (M3)."""
         banks = Path(banks)
         sc = json.loads((banks / "scores.json").read_text())
         prompts = json.loads((banks / "prompts.json").read_text())
@@ -176,12 +210,19 @@ class BankWorld:
         honest: list[Source] = []
         perturbed: dict[float, list[Source]] = defaultdict(list)
         quantized: list[Source] = []
+        metas = {}
+        for stem in sc:
+            d0 = json.loads((banks / f"{stem}.json").read_text())
+            metas[stem] = {k: v for k, v in d0.items() if k != "samples"}
+        halves = split_of(metas) if split else {}
         for stem, s in sc.items():
             d = json.loads((banks / f"{stem}.json").read_text())
             pairs = list(zip(s["ll"], s["lr"], strict=True))
             if d["kind"] == "ref":
                 for smp, pr in zip(d["samples"], pairs, strict=True):
                     refs[smp["prompt_idx"]].append(pr)
+                continue
+            if split and halves.get(stem) != split:
                 continue
             by_p: dict[int, list[Score]] = defaultdict(list)
             for smp, pr in zip(d["samples"], pairs, strict=True):

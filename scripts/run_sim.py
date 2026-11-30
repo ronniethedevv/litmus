@@ -49,8 +49,8 @@ def main() -> None:
     cfg = LitmusConfig(_env_file=None, other_family_enabled=False)
     if a.world == "bank":
         world = BankWorld.load(
-            a.banks, a.latency, cfg.perturbed_b_stds, repeat_banks=a.repeat_banks
-        )
+            a.banks, a.latency, cfg.perturbed_b_stds, repeat_banks=a.repeat_banks, split="sim"
+        )  # M3: the calibration was fitted on the other half
         if not world.repeat_prompts:
             raise SystemExit("repeat banks missing: naive_repeat can't be simulated faithfully")
         cal = Calibration.load(a.calibration)
