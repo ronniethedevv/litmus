@@ -1,0 +1,60 @@
+{
+  "date": "2026-11-30",
+  "model": "qwen2.5-0.5b-instruct-q8_0.gguf",
+  "machine": {
+    "cpu_count": 4,
+    "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+    "processor": "x86_64"
+  },
+  "config": {
+    "requests_per_run": 8,
+    "max_tokens": 64,
+    "temperature": 0.7,
+    "n_ctx": 512,
+    "n_batch": 128
+  },
+  "single_process": [
+    {
+      "load_s": 0.37362884999993184,
+      "wall_s": 51.60785947699992,
+      "requests": 8,
+      "gen_tokens": 473,
+      "prompt_tokens": 307,
+      "mean_latency_s": 6.450976652249992,
+      "n_threads": 1,
+      "gen_tok_per_s": 9.165270654381663,
+      "req_per_s": 0.1550151484884848
+    },
+    {
+      "load_s": 0.3330795610000905,
+      "wall_s": 27.559595016999992,
+      "requests": 8,
+      "gen_tokens": 473,
+      "prompt_tokens": 307,
+      "mean_latency_s": 3.4449469896250093,
+      "n_threads": 2,
+      "gen_tok_per_s": 17.162806627174035,
+      "req_per_s": 0.2902800275209139
+    },
+    {
+      "load_s": 0.3035168440000007,
+      "wall_s": 15.184473919000084,
+      "requests": 8,
+      "gen_tokens": 473,
+      "prompt_tokens": 307,
+      "mean_latency_s": 1.8980572087499894,
+      "n_threads": 4,
+      "gen_tok_per_s": 31.150239548842244,
+      "req_per_s": 0.526853945857797
+    }
+  ],
+  "parallel_1thread": {
+    "processes": 4,
+    "gen_tokens": 1950,
+    "requests": 32,
+    "gen_wall_s": 129.22033661900014,
+    "total_wall_s": 129.92892417099995,
+    "gen_tok_per_s": 15.090503948689438,
+    "req_per_s": 0.24763903915798052
+  }
+}
