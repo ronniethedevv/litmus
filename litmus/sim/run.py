@@ -44,12 +44,17 @@ def simulate(
     scores: dict[str, float] = {}
     for epoch in range(epochs):
         block_hash = f"0xsim{seed:x}{epoch:06d}"  # stands in for the randomness block hash
+        responsive = sorted(
+            m
+            for m in roster
+            if getattr(roster[m], "online", lambda e, sc: True)(epoch, scores.get(m, 0.0))
+        )
         sched = build_schedule(
             epoch=epoch,
             seed=sim_seed,
             randomness_block=epoch,
             block_hash=block_hash,
-            responsive_miners=sorted(roster),
+            responsive_miners=responsive,
             cfg=cfg,
         )
         erng = random.Random(f"{seed}|{epoch}")
@@ -108,10 +113,11 @@ def simulate(
                         ),
                     }
                 )
-        scores = update_scores(scores, skills, cfg.ema_alpha)
+        offline = [m for m in roster if m not in responsive]
+        scores = update_scores(scores, skills, cfg.ema_alpha, nonresponsive=offline)
         for m in roster:
             scores.setdefault(m, 0.0)
-        w = weights(scores, responsive=list(roster))
+        w = weights(scores, responsive=responsive)
         for m in sorted(roster):
             audited = m in skills
             labels_m = [int(e.label or 0) for e in sched.entries_for(m)] if audited else []
@@ -121,6 +127,7 @@ def simulate(
                     "miner": m,
                     "strategy": roster[m].name,
                     "audited": int(audited),
+                    "online": int(m in responsive),
                     "pi_i": sum(labels_m) / len(labels_m) if labels_m else "",
                     "skill": skills.get(m, ""),
                     "ema": scores[m],

@@ -232,3 +232,36 @@ class TimingOnly:
             x = 0.0 if math.isnan(v) else self.sharpness * (med - v) / scale
             out[tok] = min(max(1 / (1 + math.exp(-x)), 0.02), 0.98)
         return out
+
+
+@dataclass
+class OptionalStopper:
+    """Gate 1 C2 attack: audits honestly but goes offline while its score is high, hoping to
+    lock in a lucky EMA. Under D21 offline epochs decay S and pay nothing."""
+
+    inner: Strategy
+    threshold: float = 0.25
+    name: str = "optional_stopper"
+
+    def online(self, epoch: int, score: float) -> bool:
+        return score < self.threshold
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        return self.inner.audit(tasks, ctx)
+
+
+@dataclass
+class Rotating:
+    """Gate 1 C2 attack: one audit stack cycled across ``group`` hotkeys (only one online per
+    epoch), hoping each frozen EMA keeps earning. Under D21 the offline ones decay."""
+
+    inner: Strategy
+    index: int
+    group: int
+    name: str = "rotating"
+
+    def online(self, epoch: int, score: float) -> bool:
+        return epoch % self.group == self.index
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        return self.inner.audit(tasks, ctx)

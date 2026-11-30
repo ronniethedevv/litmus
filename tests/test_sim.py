@@ -3,7 +3,9 @@ from litmus.miner.adversarial import (
     Copier,
     Lazy,
     NaiveRepeat,
+    OptionalStopper,
     RandomMiner,
+    Rotating,
     RutAuditor,
     TimingOnly,
 )
@@ -60,3 +62,29 @@ def test_fifty_epochs_honest_earn_gamers_dont() -> None:
         assert s[g]["final_weight"] < 0.02, g
     for g in ("naive_repeat", "timing_only"):
         assert s[g]["final_weight"] < honest, g
+
+
+def test_d21_optional_stopping_and_rotation_dont_pay() -> None:
+    def total(res, names):
+        tail = [r for r in res.epoch_rows if r["epoch"] >= 30 and r["miner"] in names]
+        return sum(r["weight"] for r in tail) / 20
+
+    gain_stop, gain_rot = [], []
+    for seed in range(4):
+        roster = {
+            "steady": RutAuditor(CAL),
+            "stopper": OptionalStopper(RutAuditor(CAL), 0.25),
+            "rot_0": Rotating(RutAuditor(CAL), 0, 3),
+            "rot_1": Rotating(RutAuditor(CAL), 1, 3),
+            "rot_2": Rotating(RutAuditor(CAL), 2, 3),
+            "lazy": Lazy(),
+        }
+        res = simulate(WORLD, roster, CFG, epochs=50, seed=seed)
+        for r in res.epoch_rows:  # offline miners never get weight
+            if not r["online"]:
+                assert r["weight"] == 0.0
+        gain_stop.append(total(res, {"stopper"}) / total(res, {"steady"}))
+        gain_rot.append(total(res, {"rot_0", "rot_1", "rot_2"}) / total(res, {"steady"}))
+    print("stopper/steady", gain_stop, "rotating3/steady", gain_rot)
+    assert sum(gain_stop) / 4 < 1.0  # going dark when lucky earns less than staying online
+    assert sum(gain_rot) / 4 < 1.5  # 3 rotating hotkeys ~ one honest stack, not 3x

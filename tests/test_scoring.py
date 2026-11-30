@@ -105,6 +105,18 @@ def test_weights_clip_negative_ema_and_fallbacks() -> None:
     assert weights({"a": 0.3, "b": -0.2, "c": 0.1}, ["a", "b", "c"]) == pytest.approx(
         {"a": 0.75, "b": 0.0, "c": 0.25}
     )
+    # D21: an offline miner with a high frozen score gets nothing
+    assert weights({"a": 0.3, "off": 0.9}, ["a"]) == {"a": 1.0}
     assert weights({"a": -0.1, "b": 0.0}, ["b", "a", "b"]) == {"a": 0.5, "b": 0.5}
     assert weights({"a": -0.1}, []) == {}
     assert weights({}, []) == {}
+
+
+def test_d21_nonresponsive_scores_decay_and_conflicts_rejected() -> None:
+    s = update_scores({"a": 0.5, "off": 0.5, "idle": 0.5}, {"a": 0.5}, 0.2, nonresponsive=["off"])
+    assert s == pytest.approx({"a": 0.5, "off": 0.4, "idle": 0.5})  # idle: responsive, unaudited
+    for _ in range(30):
+        s = update_scores(s, {}, 0.2, nonresponsive=["off"])
+    assert s["off"] < 0.001
+    with pytest.raises(ValueError):
+        update_scores({}, {"a": 0.1}, 0.2, nonresponsive=["a"])

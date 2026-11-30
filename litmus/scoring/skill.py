@@ -71,23 +71,33 @@ def ema_update(prev: float, s: float, alpha: float) -> float:
 
 
 def update_scores(
-    prev: Mapping[str, float], epoch_skill: Mapping[str, float], alpha: float
+    prev: Mapping[str, float],
+    epoch_skill: Mapping[str, float],
+    alpha: float,
+    nonresponsive: Collection[str] = (),
 ) -> dict[str, float]:
-    """Apply one epoch. Only miners in ``epoch_skill`` (the audited subset, D12) are updated;
-    new miners start at S = 0; everyone else keeps their EMA unchanged."""
+    """Apply one epoch. Audited miners (``epoch_skill``, D12) get an EMA step with their raw
+    skill; non-responsive miners get an EMA step with skill 0, so S decays toward 0 (D21);
+    responsive miners that weren't audited keep S unchanged. New miners start at S = 0."""
+    gone = set(nonresponsive)
+    if gone & set(epoch_skill):
+        raise ValueError("a miner can't be both audited and non-responsive")
     out = dict(prev)
     for hk, s in epoch_skill.items():
         out[hk] = ema_update(prev.get(hk, 0.0), s, alpha)
+    for hk in gone:
+        out[hk] = ema_update(prev.get(hk, 0.0), 0.0, alpha)
     return out
 
 
 def weights(scores: Mapping[str, float], responsive: Collection[str]) -> dict[str, float]:
-    """§5.2 / D3: w_i = max(0, S_i) / sum_j max(0, S_j).
+    """§5.2 / D3 / D21: w_i = max(0, S_i) / sum_j max(0, S_j) over responsive miners only.
 
-    If no miner has positive S, fall back to uniform weights over responsive miners
-    (§5.2; v11 has no per-validator burn). With no responsive miners, return {}.
+    If no responsive miner has positive S, fall back to uniform weights over responsive
+    miners (§5.2; v11 has no per-validator burn). With no responsive miners, return {}.
     """
-    pos = {hk: max(0.0, s) for hk, s in scores.items()}
+    live_set = set(responsive)
+    pos = {hk: max(0.0, s) for hk, s in scores.items() if hk in live_set}
     total = sum(pos.values())
     if total > 0.0:
         return {hk: v / total for hk, v in pos.items()}
