@@ -141,11 +141,14 @@ def test_strategies_on_real_model_banks() -> None:
     if not (banks / "scores.json").exists() or not lat:
         pytest.skip("scored banks not present")
     world = BankWorld.load(banks, lat[-1], CFG.perturbed_b_stds)
-    if not (
+    ready = (
         world.honest
         and world.quantized
         and all(world.perturbed.get(b) for b in CFG.perturbed_b_stds)
-    ):
+        and len(world.refs) == len(world.prompts)
+        and all(len(v) >= 32 for v in world.refs.values())
+    )
+    if not ready:
         pytest.skip("banks not fully scored yet")
     rng = random.Random(0)
     tasks = {}
