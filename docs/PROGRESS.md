@@ -1,7 +1,7 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 0 (in progress)
+Phase 0 done; waiting for Gate 0 approval (2026-11-30)
 
 ## Status log
 | Date | Task | Result | Notes |
