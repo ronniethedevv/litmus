@@ -96,6 +96,49 @@ class SubtensorChain:
             raise RuntimeError("can't determine the commitment's inclusion block")
         return int(block)
 
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int:
+        """D28: the epoch secret as a drand-timelocked channel commitment (channel + 1). The
+        chain decrypts it by itself at the drand round for ``reveal_at_unix``, so the reveal
+        can't be withheld. Signed by the coldkey, like the plain commitment."""
+        if self.wallet is None:
+            raise RuntimeError("publishing a commitment needs a wallet")
+        from bittensor import timelock
+
+        intent = bt.SetChannelCommitment(
+            netuid=self.netuid,
+            mechid=self.mechid,
+            channel=self.channel + 1,
+            data=data,
+            reveal_round=timelock.round_at(reveal_at_unix),
+        )
+        res = self.c.execute(intent, self.wallet)
+        if not getattr(res, "success", False):
+            raise RuntimeError(f"timelocked commitment failed: {getattr(res, 'message', res)}")
+        got = self.c.read(
+            "channel_commitment",
+            netuid=self.netuid,
+            mechid=self.mechid,
+            channel=self.channel + 1,
+            hotkey_ss58=self.wallet.hotkey.ss58_address,
+        )
+        if got is None:
+            raise RuntimeError("timelocked commitment not found on chain after inclusion")
+        ext = getattr(res, "extrinsic_id", None)
+        if ext:
+            return int(str(ext).split("-")[0])
+        return int(got.block)
+
+    def revealed_secrets(self, hotkey_ss58: str) -> list[str]:
+        """Payloads the chain has already opened for this validator (newest last)."""
+        got = self.c.read(
+            "channel_commitment",
+            netuid=self.netuid,
+            mechid=self.mechid,
+            channel=self.channel + 1,
+            hotkey_ss58=hotkey_ss58,
+        )
+        return [str(r["data"]) for r in (getattr(got, "revealed", None) or [])]
+
     def set_weights(self, weights: dict[str, float]) -> None:
         if self.wallet is None:
             raise RuntimeError("setting weights needs a wallet")

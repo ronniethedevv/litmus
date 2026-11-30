@@ -38,7 +38,7 @@ from litmus.miner.server import MinerService, create_miner_app  # noqa: E402
 from litmus.protocol import AuditTask  # noqa: E402
 from litmus.validator.loop import EpochRunner, MinerInfo  # noqa: E402
 from litmus.validator.store import Store  # noqa: E402
-from litmus.validator.verify import receipt_ok, verify_reveal  # noqa: E402
+from litmus.validator.verify import receipt_ok, timelocked_secret_ok, verify_reveal  # noqa: E402
 
 CFG = LitmusConfig(_env_file=None, other_family_enabled=False, k_decoys=4)
 KP = bt.sp_core.Keypair
@@ -75,6 +75,7 @@ class FakeChain:
         self.online = {BOB.ss58_address, CHARLIE.ss58_address}
         self.weights: list[dict[str, float]] = []
         self.inclusion: dict[int, int] = {}
+        self.timelocked: list[tuple[int, str, float]] = []
 
     def block(self) -> int:
         return 4990 + int((self.clock.t - 2_000_000.0) / 12)
@@ -103,6 +104,11 @@ class FakeChain:
 
     def owner_hotkey(self) -> str | None:
         return ALICE.ss58_address  # the subnet owner (D26)
+
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int:
+        b = self.block()
+        self.timelocked.append((b, data, reveal_at_unix))
+        return b
 
     def set_weights(self, weights: dict[str, float]) -> None:
         self.weights.append(weights)
@@ -212,7 +218,9 @@ def build(clock: Clock):
     return load_epoch, apps
 
 
-async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("timelock", [False, True])
+async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str], timelock: bool) -> None:
+    cfg = CFG.model_copy(update={"timelock_secret": timelock})
     clock = Clock()
     chain = FakeChain(clock)
     load_epoch, apps = build(clock)
@@ -230,7 +238,7 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
     transport = SignedMinerTransport(signer(ALICE), ALICE.ss58_address, client_factory)
     store = Store()
     runner = EpochRunner(
-        CFG,
+        cfg,
         chain,
         transport,
         load_epoch,
@@ -251,6 +259,18 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
         assert res.weights == {ALICE.ss58_address: 1.0}
     else:
         assert ALICE.ss58_address not in res.weights
+    c1 = store.commitment(res.epoch)
+    assert c1 is not None
+    if timelock:  # D28: sealed secret on chain before the randomness block, opens after deadline
+        assert len(chain.timelocked) == 1
+        tl_block, payload, reveal_at = chain.timelocked[0]
+        assert tl_block < c1.randomness_block
+        assert reveal_at >= clock.t - 1  # opens only after the audit is over (+ margin)
+        assert timelocked_secret_ok(c1, payload)
+        assert not timelocked_secret_ok(c1, payload.replace('"epoch":1', '"epoch":2'))
+        assert not timelocked_secret_ok(c1, "not json")
+    else:
+        assert chain.timelocked == []
     hist = {hk: (sk, ema) for e, hk, sk, ema, _ in store.epoch_scores() if e == res.epoch}
     for hk, s in res.skills.items():  # per-epoch history for the run export (P3-T04)
         assert hist[hk] == (s, res.scores[hk])

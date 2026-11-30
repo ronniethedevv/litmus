@@ -7,6 +7,7 @@ lets anyone check one against the other.
 
 from __future__ import annotations
 
+import json
 import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -31,6 +32,21 @@ class EpochSecret:
     @classmethod
     def new(cls) -> EpochSecret:
         return cls(seed=secrets.token_bytes(32), salt=secrets.token_bytes(32))
+
+
+def timelock_payload(epoch: int, secret: EpochSecret) -> str:
+    """D28: what the validator timelocks; once the chain reveals it, anyone can check it
+    against the epoch's H_seed (`verify.timelocked_secret_ok`)."""
+    return json.dumps(
+        {"epoch": epoch, "seed": secret.seed.hex(), "salt": secret.salt.hex()},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def secret_from_payload(payload: str) -> tuple[int, EpochSecret]:
+    d = json.loads(payload)
+    return int(d["epoch"]), EpochSecret(bytes.fromhex(d["seed"]), bytes.fromhex(d["salt"]))
 
 
 def randomness_block_for(epoch_start_block: int, cfg: LitmusConfig) -> int:

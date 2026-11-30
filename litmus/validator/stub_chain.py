@@ -30,6 +30,7 @@ class StubChain:
         self.t0 = clock()
         self.commitments: list[tuple[int, str]] = []
         self.weights: list[dict[str, float]] = []
+        self.timelocked: list[tuple[int, str, float]] = []
 
     def block(self) -> int:
         return int((self.clock() - self.t0) / self.block_s)
@@ -54,6 +55,16 @@ class StubChain:
         self.commitments.append((b, data))
         self.log(f"STUB CHAIN: commitment at block {b}: {data[:96]}...")
         return b
+
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int:
+        """D28 stand-in: kept sealed until ``reveal_at_unix``, then listed by `revealed`."""
+        b = self.block()
+        self.timelocked.append((b, data, reveal_at_unix))
+        self.log(f"STUB CHAIN: timelocked secret at block {b}, opens at {reveal_at_unix:.0f}")
+        return b
+
+    def revealed(self) -> list[str]:
+        return [d for _, d, at in self.timelocked if self.clock() >= at]
 
     def set_weights(self, weights: dict[str, float]) -> None:
         self.weights.append(weights)

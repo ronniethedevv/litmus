@@ -31,6 +31,8 @@ DEPLOYMENT_FIELDS = frozenset(
         "gateway_url",
         "benchmark_hashes_path",
         "upstream_timeout_s",
+        "timelock_secret",
+        "timelock_margin_s",
     }
 )
 
@@ -122,6 +124,11 @@ class LitmusConfig(BaseSettings):
     wallet_name: str = "litmus-owner"
     wallet_hotkey: str = "default"
     gateway_url: str = "http://127.0.0.1:8100"
+    # D28: also publish the epoch secret as a drand-timelocked channel commitment that the chain
+    # reveals by itself after the audit deadline (+ margin). Off until the first plain testnet
+    # run works (approved plan); turning it on doesn't change any schedule or score.
+    timelock_secret: bool = False
+    timelock_margin_s: int = Field(300, ge=0)
 
     @model_validator(mode="after")
     def _check(self) -> Self:

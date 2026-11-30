@@ -47,7 +47,7 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=50)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="main")
-    ap.add_argument("--scenario", choices=["main", "sybil", "collusion"], default="main")
+    ap.add_argument("--scenario", choices=["main", "sybil", "collusion", "testnet"], default="main")
     ap.add_argument(
         "--evader-share",
         type=float,
@@ -90,6 +90,14 @@ def main() -> None:
     }
     if a.scenario == "main":
         roster = {"honest_a": honest(), "honest_b": honest(), "honest_c": honest(), **gamers}
+    elif a.scenario == "testnet":  # P3-T05: the exact live line-up (scripts/deploy/services.sh)
+        roster = {
+            "miner1": honest(),
+            "miner2": honest(),
+            "miner3": honest(),
+            "miner4": gamers["naive_repeat"],
+            "miner5": gamers["lazy"],
+        }
     elif a.scenario == "sybil":  # §6 row 4: one operator, 3 hotkeys, same method as a solo miner
         roster = {"op_1": honest(), "op_2": honest(), "op_3": honest(), "solo": honest(), **gamers}
     else:  # §6 row 14: two colluding hotkeys share samples within each epoch

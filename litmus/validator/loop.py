@@ -26,7 +26,7 @@ from litmus.config import LitmusConfig
 from litmus.protocol import AuditBatch, AuditTask, EpochSchedule, Reveal, VerdictBatch
 from litmus.scoring import probs_with_missing, raw_skill, update_scores, weights
 from litmus.validator.assign import build_schedule
-from litmus.validator.commit import EpochSecret, make_commitment, make_reveal
+from litmus.validator.commit import EpochSecret, make_commitment, make_reveal, timelock_payload
 from litmus.validator.store import Store
 
 
@@ -44,6 +44,7 @@ class ChainView(Protocol):
     def epoch_start_block(self) -> int: ...
     def miners(self) -> list[MinerInfo]: ...
     def publish_commitment(self, data: str) -> int: ...  # returns the inclusion block
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int: ...  # D28
     def set_weights(self, weights: dict[str, float]) -> None: ...
     def owner_hotkey(self) -> str | None: ...  # D26 fallback recipient
 
@@ -108,6 +109,19 @@ class EpochRunner:
         commitment = make_commitment(epoch, secret, self.chain.epoch_start_block(), hotkeys, cfg)
         if self.chain.block() >= commitment.randomness_block:
             raise RuntimeError("too late to commit before the randomness block")
+        if cfg.timelock_secret:  # D28: sealed secret first, opened by the chain after the deadline
+            blocks_left = commitment.randomness_block - self.chain.block()
+            reveal_at = (
+                self.wall_clock()
+                + blocks_left * self.block_wait_s
+                + cfg.audit_deadline_s
+                + cfg.timelock_margin_s
+            )
+            tl_block = await asyncio.to_thread(
+                self.chain.publish_timelocked, timelock_payload(epoch, secret), reveal_at
+            )
+            if tl_block >= commitment.randomness_block:
+                raise RuntimeError("timelocked secret landed at or after the randomness block")
         inclusion = await asyncio.to_thread(
             self.chain.publish_commitment, commitment.model_dump_json()
         )
