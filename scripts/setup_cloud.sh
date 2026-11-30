@@ -20,4 +20,4 @@ python --version
 
 echo "Core env ready (source .venv/bin/activate). Optional extras:"
 echo "  uv pip install -e '.[chain]'   # bittensor v11"
-echo "  uv pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --index-strategy unsafe-best-match"
+echo "  uv pip install --no-deps --index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.38 && uv pip install -e '.[llm]'"
