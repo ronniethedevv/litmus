@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Litmus Leaderboard</title>
+<style>
+:root{color-scheme:light;--bg:#ffffff;--text:#191919;--muted:#666666;--grid:#e6e6e6;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#191919;
+--text:#efefef;--muted:#9c9c9c;--grid:#333333;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;
+--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#191919;--text:#efefef;--muted:#9c9c9c;--grid:#333333;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2rem 0}h2{font-size:1.05rem;margin:1.6rem 0 .4rem}
+.muted{color:var(--muted)}.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:.4rem 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:12px;height:3px;border-radius:2px}
+.chart{position:relative}svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);
+border-radius:6px;padding:6px 8px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--grid)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}
+.bar{height:10px;border-radius:0 4px 4px 0;background:var(--s1)}code{font-size:12px}
+details{margin-top:.5rem}
+</style></head><body><main>
+<h1>__TITLE__</h1>
+<p class="muted">Built from the validator's store. Epoch ids are chain epoch start blocks. Last epoch: __LAST__.</p>
+<h2>Smoothed skill per miner (EMA of raw log-loss skill)</h2>
+<p class="muted">Above zero earns weight; weight is proportional to it.</p>
+<div class="legend" id="legend"></div>
+<div class="chart" id="chart"></div>
+<details><summary>Table view</summary><div class="scroll" id="skilltable"></div></details>
+<h2>Weight share, last epoch</h2>
+<div id="shares"></div>
+<h2>Commit / reveal log</h2>
+<p class="muted">Each epoch's seed hash is committed on-chain before its randomness block; the reveal lets
+any miner re-derive the schedule (<code>scripts/verify_schedule.py</code>). Receipts = signed verdict batches listed in the reveal.</p>
+<div class="scroll" id="log"></div>
+</main>
+<script>
+const D = __DATA__;
+const C = i => `var(--s${(i % 8) + 1})`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (v, d=3) => v === null || v === undefined ? '–' : (v >= 0 ? '+' : '') + v.toFixed(d);
+document.getElementById('legend').innerHTML = D.series.map((s, i) =>
+  `<span><i class="sw" style="background:${C(i)}"></i>${esc(s.name)}${s.role ? ` <span class="muted">(${esc(s.role)})</span>` : ''}</span>`).join('');
+(function chart() {
+  const el = document.getElementById('chart');
+  const pts = D.series.flatMap(s => s.points);
+  if (!pts.length) { el.textContent = 'No scored epochs yet.'; return; }
+  const W = 900, H = 320, L = 52, R = 12, T = 10, B = 34;
+  const ep = [...new Set(pts.map(p => p.epoch))].sort((a, b) => a - b);
+  const ys = pts.map(p => p.ema); let y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys);
+  const pad = (y1 - y0) * 0.08 || 0.1; y0 -= pad; y1 += pad;
+  const x = e => L + (ep.length < 2 ? (W - L - R) / 2 : ep.indexOf(e) * (W - L - R) / (ep.length - 1));
+  const y = v => T + (y1 - v) * (H - T - B) / (y1 - y0);
+  let g = '';
+  const ticks = 5;
+  for (let k = 0; k <= ticks; k++) {
+    const v = y0 + (y1 - y0) * k / ticks;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+         `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v.toFixed(2)}</text>`;
+  }
+  g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-width="1"/>`;
+  const step = Math.max(1, Math.ceil(ep.length / 8));
+  ep.forEach((e, i) => { if (i % step === 0) g += `<text x="${x(e)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="var(--muted)">${e}</text>`; });
+  D.series.forEach((s, i) => {
+    const d = s.points.map((p, j) => `${j ? 'L' : 'M'}${x(p.epoch).toFixed(1)},${y(p.ema).toFixed(1)}`).join('');
+    g += `<path d="${d}" fill="none" stroke="${C(i)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (s.points.length < 30) s.points.forEach(p => g += `<circle cx="${x(p.epoch)}" cy="${y(p.ema)}" r="4" fill="${C(i)}" stroke="var(--bg)" stroke-width="2"/>`);
+  });
+  g += `<line id="xh" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>`;
+  g += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" id="hit"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Smoothed skill per miner by epoch">${g}</svg><div class="tip" id="tip"></div>`;
+  const svg = el.querySelector('svg'), tip = el.querySelector('#tip'), xh = el.querySelector('#xh');
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+    let best = ep[0]; ep.forEach(e => { if (Math.abs(x(e) - px) < Math.abs(x(best) - px)) best = e; });
+    xh.setAttribute('x1', x(best)); xh.setAttribute('x2', x(best)); xh.setAttribute('visibility', 'visible');
+    const rows = D.series.map((s, i) => { const p = s.points.find(q => q.epoch === best);
+      return p ? `<div><i class="sw" style="display:inline-block;background:${C(i)}"></i> ${esc(s.name)}: EMA ${fmt(p.ema)}, skill ${fmt(p.skill)}, weight ${(100 * p.weight).toFixed(1)}%</div>` : ''; }).join('');
+    tip.innerHTML = `<b>epoch ${best}</b>${rows}`; tip.style.display = 'block';
+    const left = (x(best) / W) * r.width; tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px';
+  };
+  svg.addEventListener('pointermove', move); svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); });
+  document.getElementById('skilltable').innerHTML = '<table><tr><th>epoch</th>' + D.series.map(s => `<th class="num">${esc(s.name)}</th>`).join('') + '</tr>' +
+    ep.map(e => `<tr><td>${e}</td>` + D.series.map(s => { const p = s.points.find(q => q.epoch === e); return `<td class="num">${p ? fmt(p.ema) : '–'}</td>`; }).join('') + '</tr>').join('') + '</table>';
+})();
+document.getElementById('shares').innerHTML = D.shares.length ? '<table>' + D.shares.map(s =>
+  `<tr><td style="width:9em">${esc(s.name)}</td><td class="num" style="width:5em">${(100 * s.weight).toFixed(1)}%</td><td><div class="bar" style="width:${(100 * s.weight).toFixed(1)}%"></div></td></tr>`).join('') + '</table>'
+  : '<p class="muted">No weights yet.</p>';
+document.getElementById('log').innerHTML = '<table><tr><th>epoch</th><th>committed (UTC)</th><th>H_seed</th><th class="num">randomness block</th><th>revealed</th><th class="num">miners</th><th class="num">receipts</th></tr>' +
+  D.log.slice().reverse().map(r => `<tr><td>${r.epoch}</td><td>${new Date(r.created * 1000).toISOString().slice(0, 16).replace('T', ' ')}</td><td><code>${esc(r.h_seed.slice(0, 16))}…</code></td><td class="num">${r.randomness_block}</td><td>${r.revealed ? 'yes' : 'pending'}</td><td class="num">${r.miners ?? '–'}</td><td class="num">${r.receipts ?? '–'}</td></tr>`).join('') + '</table>';
+</script></body></html>
