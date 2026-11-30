@@ -25,7 +25,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 1: Decoys, gateway, scoring, simulator (Dec 3–11), the core of the score
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P1-T01 | `protocol/` models: AuditTask, AuditVerdict, EpochSchedule, Commitment | Round-trip JSON tests | todo |
+| P1-T01 | `protocol/` models: AuditTask, AuditVerdict, EpochSchedule, Commitment | Round-trip JSON tests | done |
 | P1-T02 | `scoring/skill.py`: clip, logloss, own-share baseline (D2), raw skill, EMA of raw skill, weights ∝ max(0, EMA) (D3), all-zero fallback | Spec §5.3 worked example reproduced exactly (A 49.5 / B 27.6 / C 23.0 / D 0 / E 0); 100% branch coverage | todo |
 | P1-T03 | Decoy server with per-epoch secret substitutes and variants honest / quantized / perturbed / other_family / mixed(p); seeded serving settings | Integration test: each variant answers OpenAI-style requests; substitutes differ every epoch | todo |
 | P1-T04 | Evader (spec §2.3) and latency_masked variants | Tests: repeated prompt → honest; normal traffic → substitute; masked latency within ±15% of honest | todo |

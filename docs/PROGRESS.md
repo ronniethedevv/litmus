@@ -13,6 +13,7 @@ Phase 1 (Gate 0 approved 2026-11-30)
 | 2026-11-30 | P0-T06 | done | Decision: reimplement Hamming-MMD in numpy (see Decisions). Package inspected without running it; llm-api-audit not readable from this session (GitHub blocked) |
 | 2026-11-30 | P0-T07 | done | 'Waiting on Ronnie' rewritten with exact commands: VPS first, then wallet, test TAO, cost check |
 | 2026-11-30 | P0-T05 | done | See 'P0-T05 measurements' below. Claimed model Q8_0 (676 MB) + FP16 (1.27 GB) fetched; llama-cpp-python 0.3.38 from the CPU wheel (no compile). Throughput, substitute build costs and serving-numerics effects measured; proposals in Open questions |
+| 2026-11-30 | P1-T01 | done | `litmus/protocol`: AuditTask/AuditBatch, AuditVerdict/VerdictBatch, ScheduleEntry/EpochSchedule (labels, canonical JSON for review m9), Commitment/Reveal with `compute_h_seed` (D11). Frozen, extra fields forbidden, consistency validators (D10 per-task LoRA, real endpoints unlabelled). 27 new tests, 100% branch coverage on protocol, mypy strict clean |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
