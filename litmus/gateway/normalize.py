@@ -60,8 +60,11 @@ def normalise(
     request_body: dict[str, Any],
     claimed_model: str,
     count_tokens: TokenCounter,
+    created: int | None = None,
 ) -> dict[str, Any]:
-    """Rebuild a chat or text completion from the upstream body's choices only."""
+    """Rebuild a chat or text completion from the upstream body's choices only.
+
+    ``created`` is the request arrival time, so it carries no generation-time signal."""
     texts: list[tuple[str, str]] = []
     for ch in upstream.get("choices", []):
         if kind == "chat":
@@ -79,7 +82,7 @@ def normalise(
         "total_tokens": prompt_tokens + completion_tokens,
     }
     common = {
-        "created": int(time.time()),
+        "created": int(time.time()) if created is None else created,
         "model": claimed_model,
         "system_fingerprint": SYSTEM_FINGERPRINT,
         "usage": usage,

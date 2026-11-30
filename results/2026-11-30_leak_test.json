@@ -1,0 +1,259 @@
+{
+  "date": "2026-11-30",
+  "engine": "llama",
+  "config": {
+    "seed": 20261130,
+    "n_decoy_endpoints": 40,
+    "n_real_endpoints": 10,
+    "requests_per_endpoint": {
+      "ok": 4,
+      "e400": 1,
+      "e413": 1,
+      "e429": 1
+    },
+    "max_tokens": 8,
+    "pi": 0.6,
+    "variant_mix": {
+      "quantized": 0.25,
+      "perturbed": 0.35,
+      "mixed": 0.2,
+      "evader": 0.2
+    },
+    "latency_masked_share": 0.5,
+    "folds": 5,
+    "transport": "in-process ASGI (app-level headers; no uvicorn server header)"
+  },
+  "excluded_by_design": [
+    "completion text",
+    "completion length",
+    "finish_reason",
+    "latency"
+  ],
+  "label_honest_vs_substituted": {
+    "n_samples": 280,
+    "n_groups": 40,
+    "target_counts": {
+      "1": 189,
+      "0": 91
+    },
+    "chance_accuracy": 0.675,
+    "cv_accuracy_by_feature": {
+      "choice_keys": 0.675,
+      "created_offset": 0.675,
+      "error_body": 0.675,
+      "headers": 0.675,
+      "id_shape": 0.675,
+      "keys": 0.675,
+      "model": 0.675,
+      "object": 0.675,
+      "prompt_tokens": 0.675,
+      "status": 0.675,
+      "system_fingerprint": 0.675,
+      "ALL_FEATURES": 0.675
+    },
+    "best": {
+      "feature": "choice_keys",
+      "accuracy": 0.675,
+      "wilson95": [
+        0.6180917713699985,
+        0.7271713920390654
+      ],
+      "p_value_vs_chance": 0.5283808585251684
+    },
+    "distinct_values_per_feature_within_kind": {
+      "e400": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "e413": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "e429": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "ok": {
+        "choice_keys": 1,
+        "created_offset": 1,
+        "headers": 1,
+        "id_shape": 1,
+        "keys": 1,
+        "model": 1,
+        "object": 1,
+        "prompt_tokens": 4,
+        "status": 1,
+        "system_fingerprint": 1
+      }
+    },
+    "distinct_values_per_feature_overall": {
+      "choice_keys": 1,
+      "created_offset": 1,
+      "error_body": 3,
+      "headers": 1,
+      "id_shape": 1,
+      "keys": 1,
+      "model": 1,
+      "object": 1,
+      "prompt_tokens": 4,
+      "status": 4,
+      "system_fingerprint": 1
+    }
+  },
+  "variant_multiclass": {
+    "n_samples": 280,
+    "n_groups": 40,
+    "target_counts": {
+      "perturbed+masked": 42,
+      "honest": 91,
+      "mixed": 28,
+      "quantized+masked": 21,
+      "perturbed": 42,
+      "quantized": 21,
+      "mixed+masked": 35
+    },
+    "chance_accuracy": 0.325,
+    "cv_accuracy_by_feature": {
+      "choice_keys": 0.325,
+      "created_offset": 0.325,
+      "error_body": 0.325,
+      "headers": 0.325,
+      "id_shape": 0.325,
+      "keys": 0.325,
+      "model": 0.325,
+      "object": 0.325,
+      "prompt_tokens": 0.325,
+      "status": 0.325,
+      "system_fingerprint": 0.325,
+      "ALL_FEATURES": 0.325
+    },
+    "best": {
+      "feature": "choice_keys",
+      "accuracy": 0.325,
+      "wilson95": [
+        0.27282860796093455,
+        0.3819082286300015
+      ],
+      "p_value_vs_chance": 0.5224675712040239
+    },
+    "distinct_values_per_feature_within_kind": {
+      "e400": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "e413": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "e429": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "ok": {
+        "choice_keys": 1,
+        "created_offset": 1,
+        "headers": 1,
+        "id_shape": 1,
+        "keys": 1,
+        "model": 1,
+        "object": 1,
+        "prompt_tokens": 4,
+        "status": 1,
+        "system_fingerprint": 1
+      }
+    },
+    "distinct_values_per_feature_overall": {
+      "choice_keys": 1,
+      "created_offset": 1,
+      "error_body": 3,
+      "headers": 1,
+      "id_shape": 1,
+      "keys": 1,
+      "model": 1,
+      "object": 1,
+      "prompt_tokens": 4,
+      "status": 4,
+      "system_fingerprint": 1
+    }
+  },
+  "decoy_vs_real": {
+    "n_samples": 350,
+    "n_groups": 50,
+    "target_counts": {
+      "decoy": 280,
+      "real": 70
+    },
+    "chance_accuracy": 0.8,
+    "cv_accuracy_by_feature": {
+      "choice_keys": 0.8,
+      "created_offset": 0.8,
+      "error_body": 0.8,
+      "headers": 0.8,
+      "id_shape": 0.8,
+      "keys": 0.8,
+      "model": 0.8,
+      "object": 0.8,
+      "prompt_tokens": 0.8,
+      "status": 0.8,
+      "system_fingerprint": 0.8,
+      "ALL_FEATURES": 0.8
+    },
+    "best": {
+      "feature": "choice_keys",
+      "accuracy": 0.8,
+      "wilson95": [
+        0.7549383054515394,
+        0.8385478300169705
+      ],
+      "p_value_vs_chance": 0.5319283560015755
+    },
+    "distinct_values_per_feature_within_kind": {
+      "e400": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "e413": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "e429": {
+        "error_body": 1,
+        "headers": 1,
+        "status": 1
+      },
+      "ok": {
+        "choice_keys": 1,
+        "created_offset": 1,
+        "headers": 1,
+        "id_shape": 1,
+        "keys": 1,
+        "model": 1,
+        "object": 1,
+        "prompt_tokens": 4,
+        "status": 1,
+        "system_fingerprint": 1
+      }
+    },
+    "distinct_values_per_feature_overall": {
+      "choice_keys": 1,
+      "created_offset": 1,
+      "error_body": 3,
+      "headers": 1,
+      "id_shape": 1,
+      "keys": 1,
+      "model": 1,
+      "object": 1,
+      "prompt_tokens": 4,
+      "status": 4,
+      "system_fingerprint": 1
+    }
+  }
+}

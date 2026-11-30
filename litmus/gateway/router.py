@@ -16,6 +16,7 @@ import asyncio
 import json
 import os
 import secrets
+import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -108,6 +109,7 @@ class Gateway:
         return result
 
     async def handle(self, token: str, kind: str, request: Request) -> JSONResponse:
+        arrived = int(time.time())
         route = self.routes.get(token)
         if route is None:
             return error_response(404)
@@ -140,6 +142,7 @@ class Gateway:
                     request_body=body,
                     claimed_model=self.cfg.claimed_model,
                     count_tokens=self.count_tokens,
+                    created=arrived,
                 )
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
                 return error_response(502)
