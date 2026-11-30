@@ -79,6 +79,7 @@ class DecoyFarm:
         benchmark_hashes: Collection[str] = frozenset(),
         latency_window: int = 200,
         latency_calibration_requests: int = 4,
+        latency_headroom: float = 0.25,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
@@ -105,7 +106,10 @@ class DecoyFarm:
         self._detectors: dict[str, AuditDetector] = {}
         self.latency = LatencyProfile(window=latency_window)
         self._pad_rng = random.Random(secrets.randbits(64))
-        self.unmaskable = 0  # masked responses whose substitute was slower than the target
+        self.latency_headroom = latency_headroom
+        self.unmaskable = 0  # responses that took longer than their padding target (D22)
+        self.responses = 0
+        self.overflow_by_token: dict[str, int] = {}
 
     def load_epoch(self, schedule: EpochSchedule) -> None:
         entries = {e.token: e for e in schedule.entries if not e.real_endpoint}
@@ -142,8 +146,7 @@ class DecoyFarm:
         t0 = self._clock()
         c = self.engine.complete(route, **kw)
         dt = self._clock() - t0
-        if route.is_honest:
-            self.latency.add(c.prompt_tokens, c.completion_tokens, dt)
+        self.latency.add(c.prompt_tokens, c.completion_tokens, dt)  # all routes (D22)
         return c, dt
 
     def tokens(self) -> frozenset[str]:
@@ -190,12 +193,17 @@ class DecoyFarm:
                 top_p=req.top_p,
                 seed=base_seed + i,
             )
-            if entry.latency_masked:
-                target = self.latency.target(c.prompt_tokens, c.completion_tokens, self._pad_rng)
-                if target > dt:
-                    self._sleep(target - dt)  # outside the engine lock
-                else:
-                    self.unmaskable += 1
+            # D22: every response, honest included, is padded to a common target drawn from
+            # the all-routes latency profile (+ headroom), so time carries no variant signal.
+            target = self.latency.target(
+                c.prompt_tokens, c.completion_tokens, self._pad_rng, self.latency_headroom
+            )
+            if target > dt:
+                self._sleep(target - dt)  # outside the engine lock
+            else:
+                self.unmaskable += 1
+                self.overflow_by_token[token] = self.overflow_by_token.get(token, 0) + 1
+            self.responses += 1
             out.append((c.text, c.prompt_tokens, c.completion_tokens, c.finish_reason))
         return out
 

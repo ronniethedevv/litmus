@@ -265,3 +265,44 @@ class Rotating:
 
     def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
         return self.inner.audit(tasks, ctx)
+
+
+@dataclass
+class HybridTiming:
+    """Gate 1 M1 attack: the shipped likelihood test plus a timing vote. Averages the honest
+    miner's p with timing_only's p. Under D22 timing carries no signal, so this can only add
+    noise; before D22 it could have beaten honest on unmasked decoys."""
+
+    calibration: Calibration
+    m: int = 32
+    timing_weight: float = 0.5
+    name: str = "hybrid_timing"
+
+    def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
+        # one pass of queries serves both: run the honest test, then reuse latencies
+        seen_lat: dict[str, list[float]] = {}
+
+        class _Spy:
+            def __init__(self, inner: Probe, tok: str) -> None:
+                self.inner, self.tok = inner, tok
+
+            def query(
+                self, prompt_idx: int, n: int = 1, dt: float = 40.0
+            ) -> list[tuple[Score, float]]:
+                out = self.inner.query(prompt_idx, n, dt)
+                seen_lat.setdefault(self.tok, []).extend(lat for _, lat in out)
+                return out
+
+        spied: dict[str, Probe] = {t: _Spy(p, t) for t, p in tasks.items()}
+        base = LoglikAuditor(self.calibration, m=self.m).audit(spied, ctx)
+        means = {t: statistics.mean(v) for t, v in seen_lat.items() if v}
+        if len(means) < 2:
+            return base
+        med = statistics.median(means.values())
+        scale = statistics.median(abs(v - med) for v in means.values()) or 1e-9
+        out = {}
+        for t, p in base.items():
+            x = 3.0 * (med - means.get(t, med)) / scale
+            pt = min(max(1 / (1 + math.exp(-x)), 0.02), 0.98)
+            out[t] = (1 - self.timing_weight) * p + self.timing_weight * pt
+        return out

@@ -59,9 +59,16 @@ class GaussSource:
 class LatencyModel:
     honest_mean: float
     honest_sd: float
-    substitute_ratio: float  # unmasked substitute latency / honest
+    substitute_ratio: float  # unmasked substitute latency / honest (pre-D22 measurements)
+    # D22: measured latencies of padded responses, pooled over all decoy types. When set, every
+    # response's latency is drawn from it regardless of variant: on the real model, padded
+    # latency per generated token differs by about 2% across types
+    # (results/2026-11-30_latency_pad.json), so timing carries no usable variant signal.
+    pooled: tuple[float, ...] = ()
 
     def draw(self, honest: bool, masked: bool, rng: random.Random) -> float:
+        if self.pooled:
+            return rng.choice(self.pooled)
         t = max(0.05, rng.gauss(self.honest_mean, self.honest_sd))
         return t if honest or masked else t * self.substitute_ratio
 
@@ -210,10 +217,12 @@ class BankWorld:
             repeat_prompts = tuple(sorted(pools["honest"]))
         lat = json.loads(Path(latency_json).read_text())
         m, sd = lat["mean_latency_s"], lat["stdev_latency_s"]
-        ratio = (m["perturbed"] + m["quantized"]) / (2 * m["honest"])
+        subs = [k for k in m if k != "honest"]
+        ratio = sum(m[k] for k in subs) / (len(subs) * m["honest"])
+        pooled = tuple(t for v in lat.get("latencies_s", {}).values() for t in v)
         return cls(
             prompts,
-            LatencyModel(m["honest"], sd["honest"], ratio),
+            LatencyModel(m["honest"], sd["honest"], ratio, pooled),
             ladder,
             honest,
             dict(perturbed),

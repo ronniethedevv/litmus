@@ -153,9 +153,10 @@ def _timed_mean(client: TestClient, tok: str, n: int) -> float:
     return statistics.mean(ts)
 
 
-def test_masked_latency_within_15_percent_of_honest() -> None:
-    # Honest generation is twice as slow per token as the substitute.
-    eng = FakeEngine(sec_per_token=lambda r: 0.004 if r.is_honest else 0.002)
+def test_d22_every_response_padded_to_a_common_latency() -> None:
+    # Substitutes generate ~8% faster per token, as measured on the real model
+    # (results/2026-11-30_latency_mask.json: 0.92-0.93x unmasked).
+    eng = FakeEngine(sec_per_token=lambda r: 0.004 if r.is_honest else 0.0037)
     toks = {"honest": "h" * 20, "masked": "m" * 20, "unmasked": "u" * 20}
     farm = DecoyFarm(
         eng,
@@ -195,5 +196,5 @@ def test_masked_latency_within_15_percent_of_honest() -> None:
     masked = _timed_mean(client, toks["masked"], 25)
     unmasked = _timed_mean(client, toks["unmasked"], 25)
     assert abs(masked - honest) / honest <= 0.15, (honest, masked)
-    assert abs(unmasked - honest) / honest > 0.15, (honest, unmasked)  # the tell is real
-    assert farm.unmaskable == 0
+    assert abs(unmasked - honest) / honest <= 0.15, (honest, unmasked)  # D22: all padded
+    assert farm.unmaskable <= 0.10 * farm.responses

@@ -14,7 +14,7 @@ def test_defaults_match_spec_section_9() -> None:
     assert (c.evader_repeat_r, c.evader_window_s) == (3, 600)
     assert c.mixed_p == (0.1, 0.3, 0.5)
     assert c.audit_deadline_s == 45 * 60
-    assert c.latency_masked_share == 0.5
+    assert c.latency_masked_share == 1.0  # D22
     assert c.n_max_audited == 5
     assert c.t_min == 0.7
     assert c.lora_rank == 8

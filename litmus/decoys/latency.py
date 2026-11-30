@@ -1,8 +1,8 @@
-"""Latency masking for ``latency_masked`` decoys (docs/02 §2.1, §6 row 7).
+"""Latency padding for every decoy response (docs/02 §2.1, §6 row 7; D22).
 
-The profile is learned online from this epoch's honest generations (warmed up at epoch load),
-so no latency constants are assumed. A masked response is padded so its generation time
-matches a sample from the honest profile for the same token counts:
+The profile is learned online from this epoch's generations on all routes (warmed up at epoch
+load), so no latency constants are assumed. Every response is padded so its generation time
+matches a sample from that common profile for the same token counts (times 1 + headroom):
     target = predict(prompt_tokens, completion_tokens) * r,
 where r is a residual ratio t_i / predict_i drawn from recent honest samples, so the masked
 spread mimics the honest spread. A substitute slower than the target can't be sped up; that
@@ -45,9 +45,22 @@ class LatencyProfile:
         per_tok = float(np.median(s[:, 2] / (1.0 + s[:, 1])))
         return per_tok * (1.0 + completion_tokens)
 
-    def target(self, prompt_tokens: int, completion_tokens: int, rng: random.Random) -> float:
+    def target(
+        self,
+        prompt_tokens: int,
+        completion_tokens: int,
+        rng: random.Random,
+        headroom: float = 0.25,
+        quantile: float = 0.95,
+    ) -> float:
+        """Route-independent padding target: predicted time for these token counts times a
+        high quantile of recent residual ratios, times a uniform jitter in [1, 1 + headroom].
+        Using the upper tail keeps overflow (responses slower than their target) rare."""
         base = self.predict(prompt_tokens, completion_tokens)
-        pt, ct, t = rng.choice(list(self._samples))
-        pred = self.predict(pt, ct)
-        ratio = t / pred if pred > 0 else 1.0
-        return max(0.0, base * ratio)
+        ratios = []
+        for pt, ct, t in self._samples:
+            pred = self.predict(pt, ct)
+            if pred > 0:
+                ratios.append(t / pred)
+        q = float(np.quantile(ratios, quantile)) if ratios else 1.0
+        return max(0.0, base * q * (1.0 + rng.uniform(0.0, headroom)))

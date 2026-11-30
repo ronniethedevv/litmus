@@ -4,6 +4,7 @@ the adversarial baselines lazy, random, copier, naive_repeat and timing_only."""
 from litmus.miner.adversarial.strategies import (
     Copier,
     EpochContext,
+    HybridTiming,
     Lazy,
     LoglikAuditor,
     NaiveRepeat,
@@ -19,6 +20,7 @@ from litmus.miner.adversarial.strategies import (
 __all__ = [
     "Copier",
     "EpochContext",
+    "HybridTiming",
     "Lazy",
     "LoglikAuditor",
     "NaiveRepeat",

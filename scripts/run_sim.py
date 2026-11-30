@@ -35,7 +35,7 @@ def main() -> None:
     ap.add_argument("--world", choices=["bank", "synthetic"], default="bank")
     ap.add_argument("--banks", default="models/tmp/banks_full")
     ap.add_argument("--repeat-banks", default="models/tmp/banks_repeat")
-    ap.add_argument("--latency", default="results/2026-11-30_latency_mask.json")
+    ap.add_argument("--latency", default="results/2026-11-30_latency_pad.json")  # D22
     ap.add_argument("--calibration", default="litmus/miner/engines/calibration_default.json")
     ap.add_argument("--m", type=int, default=32)
     ap.add_argument("--method", choices=["loglik", "rut"], default="loglik")  # D19

@@ -192,3 +192,42 @@ def test_shipped_loglik_auditor_separates_substitutes() -> None:
         for tok, (v, _, _) in eps.items():
             (hon if v is Variant.HONEST else sub).append(out[tok])
     assert statistics.mean(sub) > statistics.mean(hon) + 0.2
+
+
+def test_d22_hybrid_timing_gains_nothing_when_latency_is_pooled() -> None:
+    import math
+
+    from litmus.miner.adversarial import HybridTiming
+
+    pooled_rng = random.Random(9)
+    pooled = tuple(max(0.05, pooled_rng.gauss(2.8, 0.3)) for _ in range(500))
+    world = SyntheticWorld(
+        prompts=WORLD.prompts, latency=LatencyModel(2.8, 0.3, 0.92, pooled), shift=-0.4
+    )
+
+    def mean_ll(strategy: object) -> float:
+        lls = []
+        for seed in range(6):
+            rng = random.Random(seed)
+            tasks, labels = {}, {}
+            for i, (v, _) in enumerate(MIX):
+                kw: dict[str, object] = {} if v is Variant.HONEST else {"lora_seed": i}
+                if v is Variant.MIXED:
+                    kw["mixed_p"] = 0.5
+                e = ScheduleEntry(token=f"h{i:03d}" + "x" * 16, miner_hotkey="m", variant=v, **kw)
+                tasks[e.token] = world.endpoint(e, CFG.budget_b, None, rng)
+                labels[e.token] = int(e.label or 0)
+            ctx = EpochContext(
+                rng=random.Random(seed),
+                budget=CFG.budget_b,
+                n_prompts=60,
+                deadline_s=CFG.audit_deadline_s,
+                ref_scores=world.ref_scores,
+            )
+            out = strategy.audit(tasks, ctx)  # type: ignore[attr-defined]
+            for t, p in out.items():
+                q = min(max(p, 0.02), 0.98)
+                lls.append(-math.log(q if labels[t] else 1 - q))
+        return sum(lls) / len(lls)
+
+    assert mean_ll(HybridTiming(CAL)) >= mean_ll(LoglikAuditor(CAL)) - 0.02
