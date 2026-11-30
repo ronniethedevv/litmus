@@ -169,7 +169,7 @@ Compute-bound parameters were set by D13 (Option A) from measured CPU throughput
 ## 10. References (use these citations)
 - Gao, Liang, Guestrin, "Model Equality Testing: Which Model Is This API Serving?", ICLR 2025, arXiv 2410.20247
 - Cai, Shi, Zhao, Song, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs", arXiv 2504.04715; code: github.com/sunblaze-ucb/llm-api-audit
-- "Auditing Black-Box LLM APIs with a Rank-Based Uniformity Test", arXiv 2506.06975
+- Zhu, Ye, Qiu, Zhu, Tan, Mannan, Michala, Popa, Neiswanger, "Auditing Black-Box LLM APIs with a Rank-Based Uniformity Test", ICLR 2026, arXiv 2506.06975 (v5 read in full, pp. 1–8, 2026-11-30)
 - Zhang, Jiang, Chen, Backes, Shen, Zhang (CISPA), "Real Money, Fake Models: Deceptive Model Claims in Shadow APIs", arXiv 2603.01919
 - Boundary-probe / mixed-routing audit, arXiv 2605.29524
 - GateScope (LLM API gateway auditing), arXiv 2604.21083
