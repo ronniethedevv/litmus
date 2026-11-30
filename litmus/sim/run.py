@@ -155,8 +155,9 @@ def summarise(res: SimResult, last: int = 20) -> dict[str, Any]:
     for t in res.task_rows:
         q = min(max(float(t["p"]), 0.02), 0.98)
         ll = -math.log(q if t["label"] else 1 - q)
-        key = "masked" if t["latency_masked"] else t["variant"]
-        groups[(t["strategy"], key)].append(ll)
+        groups[(t["strategy"], t["variant"])].append(ll)
+        if t["latency_masked"]:
+            groups[(t["strategy"], "masked")].append(ll)
         if t["label"]:
             groups[(t["strategy"], "all_substituted")].append(ll)
     out["mean_log_loss_by_strategy_and_group"] = {
