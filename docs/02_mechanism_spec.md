@@ -38,9 +38,9 @@ Miners therefore need a statistical test over samples, which is the skill that t
 | `other_family` | 1 | *(optional)* a similar-size model from another family |
 | `mixed(p)` | 1 | Sends each request to one of this epoch's substitutes with probability p ∈ {0.1, 0.3, 0.5} *(tunable)*, otherwise honest |
 | `evader` | 1 | Serves honest when a request looks like an audit (§2.3), otherwise a substitute |
-| `latency_masked` | 1 | A wrapper on any substitute above: responses are padded to the honest latency profile, so timing doesn't reveal it |
+| `latency_masked` | — | Superseded by D22: every decoy response, honest included, is padded to one common target latency distribution |
 
-**Variant mix among substituted decoys** *(provisional, tunable; checked in the Phase 1 sim)*: quantized 0.25, perturbed 0.25, mixed 0.20, evader 0.20, other_family 0.10. If other_family is disabled, its share goes to perturbed. The `latency_masked` wrapper is applied to 0.5 of substituted decoys.
+**Variant mix among substituted decoys** *(provisional, tunable; checked in the Phase 1 sim)*: quantized 0.25, perturbed 0.25, mixed 0.20, evader 0.20, other_family 0.10. If other_family is disabled, its share goes to perturbed. Latency (D22): every decoy response is padded to a common target latency distribution (learned online from all routes, with headroom so that almost no response exceeds its target), so response time carries no information about the variant.
 
 Hard rule: decoys must not leak their variant through headers, response IDs, system fingerprints, the `model` field, error messages, or prompt token counts. The gateway recomputes `usage` with the claimed model's tokenizer, so a substitute with a different tokenizer can't leak through it. The leak test (Phase 1) checks only fields that are **constant by design** (D7). Completion text, completion length and latency are real model signals, not leaks; latency is handled by `latency_masked`.
 
@@ -48,7 +48,7 @@ Hard rule: decoys must not leak their variant through headers, response IDs, sys
 Real third-party endpoints are mixed into each miner's assignment but **never scored**. Their verdicts feed the product (§7). On testnet this is optional and needs Ronnie's API key.
 
 ### 2.3 Evader triggers *(tunable)*
-A request counts as "audit-like" if any of these hold:
+Per D23, R, W and the burst factor are drawn secretly per epoch from committed ranges (R ∈ {2, 3, 4}, W ∈ [5, 20] min, burst factor ∈ [1.5, 3]) and stored in the schedule, so a miner can't tune its pacing to known thresholds; they are revealed with the schedule. A request counts as "audit-like" if any of these hold (defaults shown):
 - the same prompt has been seen more than R = 3 times in the last W = 10 minutes on this opaque endpoint
 - the request asks for `n > 1`
 - the prompt exactly matches a known benchmark prompt, after normalising whitespace and case *(provisional source: the first 500 prompts of each of AlpacaEval, MT-Bench, GSM8K test, MMLU test and HumanEval, plus the prompt sets shipped with `model-equality-testing` and `sunblaze-ucb/llm-api-audit`; stored as SHA-256 hashes)*
@@ -67,6 +67,9 @@ This decoy rewards auditing that looks like ordinary traffic. Real cheaters can 
   2. All epoch randomness (π, labels, variants, substitute recipes, the audited subset, opaque tokens) is derived as `HMAC(seed, blockhash(b + δ))`. That block hash didn't exist when the seed was committed, so the validator can't grind labels.
   3. After scoring, the validator reveals `seed`, `salt`, the responsive-miner set and the canonical `schedule_json` (sorted keys, no whitespace). Anyone can check H_seed, `miners_hash` and `config_hash`, re-derive the whole schedule (`scripts/verify_schedule.py`) and recompute their own score.
   - Known limit: the validator knows the labels during the epoch and could leak them to its own miner. Multiple independent validators, and Yuma consensus across them, are the mitigation path.
+
+### Known limit: validator aborts and withheld reveals (D24)
+On testnet we run the only validator, so there is no penalty for aborting an epoch after seeing the schedule or for withholding a reveal. Commitments are on-chain, so both are publicly visible. With multiple validators, a reveal-or-slash rule (or exclusion from consensus for validators without a matching reveal) is on the mainnet roadmap.
 
 ### Known limit (be upfront about it in the pitch)
 On testnet everything goes through the validator's gateway, so miners can't tell decoys from real endpoints by URL. But real providers then see the gateway's IP, not the miners'. The production design is different: decoys sit at varied hosts behind realistic provider-style front ends, and miners query real endpoints directly from their own machines. Document this as the path to mainnet.
@@ -90,7 +93,8 @@ For miner i with scored tasks j = 1..K_i, label y_j and report p_ij:
 
 ### 5.2 Smoothing and weights
 - **EMA of raw skill (D3):** S_i ← α · s_i + (1 − α) · S_i, with α = 0.2 *(tunable)*. New miners start at S = 0. Skill is not clipped before the EMA, so unlucky epochs cancel out lucky ones.
-- **Weights: w_i = max(0, S_i) / Σ_j max(0, S_j).** Pay is linear in skill. No top-k, no exponent, no rank-based payout.
+- **Responsiveness (D21):** a miner that is responsive but not audited this epoch keeps S_i unchanged (D12). A miner that is not responsive gets S_i ← (1 − α) · S_i, so its score decays toward 0, and it receives no weight that epoch. Going offline therefore can't lock in a lucky score.
+- **Weights (over responsive miners only): w_i = max(0, S_i) / Σ_j max(0, S_j).** Pay is linear in skill. No top-k, no exponent, no rank-based payout.
   - Why: rank-based and winner-take-all payouts push forecasters to exaggerate their beliefs (Witkowski et al., "Incentive-Compatible Forecasting Competitions", arXiv 2101.01816). Linear shares avoid amplifying that.
   - Limitation: normalised shares are still a competitive payout, not a strictly proper one. The upgrade path is the weighted-score wagering of Lambert et al. (EC'08) — note it in the docs.
 - If every max(0, S_i) is 0, the validator sets uniform weights over responsive miners (or burns, if the v11 hyperparameters allow; check).
