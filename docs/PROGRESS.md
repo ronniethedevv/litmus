@@ -1,7 +1,7 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 2: all tasks and Gate 2 fixes done; **waiting for Ronnie's Gate 2 approval** (then PR + merge, then Phase 3).
+Phase 3 (Gate 2 approved 2026-11-30). Blocked on the VPS, wallet and test TAO for the live parts; owner decisions on the 4 Gate 2 questions pending (see Open questions).
 
 ## Handover (read this first if you are picking the project up cold)
 *Last updated 2026-11-30. Keep this section current whenever work stops mid-task.*
@@ -70,6 +70,7 @@ Banks are random samples, so a rebuild gives statistically equivalent but not id
 | 2026-11-30 | P2-T05 | done | Entry points `python -m litmus.apps.validator` (gateway server, in-process decoy farm rebuilt per epoch with the schedule's secret evader thresholds and, with --engine llama, the epoch's secret quant mix; EpochRunner; stub or real chain) and `python -m litmus.apps.miner` (honest / naive_repeat / lazy; fake or llama engine; stub or metagraph caller policy). `chain/keys.py` loads dev keys (//Name) or testnet wallets. `validator/stub_chain.py`. Dockerfile (python:3.12-slim, uv; WITH_LLM build arg; optional BuildKit CA secret for proxied builds) + docker-compose.yml (validator + 3 honest + naive_repeat + lazy, smoke timings). Ran in the cloud session: first a local multi-process epoch, then `docker compose up`: one full offline epoch, all 5 miners audited over signed HTTP, validator exit 0, weights printed (dry run) |
 | 2026-11-30 | Gate 2 review | done | Fresh-subagent review of Phase 2: 2 critical, 8 major, minors, 2 owner decisions (table below) |
 | 2026-11-30 | Gate 2 fixes | done | C1: epoch id = chain epoch start block, miner jobs keyed by h_seed, insert-only commitments, DB on a volume. C2/M7: chain writes checked (`success`, commitment read back and compared, inclusion block from `extrinsic_id`), randomness hash taken only once finalized, `weights_version` read from the subnet, empty weights skipped, chain calls off the event loop, `--netuid` required off-stub. M1: gateway serves `/epochs/latest`, `/epochs/{e}/commitment`, `/epochs/{e}/reveal`. M2/M3/M5/M6: miner rejects batches over K+M tasks, B, max_tokens or the deadline window, and endpoints outside the validator's host (axon IP; `--gateway-hosts` on the stub); one live job per validator, cancel at deadline, keep 3 epochs; POST needs Content-Length ≤ 256 KB; unregistered hotkey header rejected before signature work; max age 60 s / skew 30 s / nonce retention ≥ 90 s; metagraph policy refreshed every 300 s. M4/M8: transport reads ≤ 256 KB, sends and polls run concurrently, sends retried with fresh signatures, ack must cover every task; per-epoch try/except. Minors: departed hotkeys dropped from the EMA table; image runs as uid 10001; only llama-cpp-python==0.3.38 comes from the wheel index (no dependency confusion); freshness tests with real clocks. Sybil re-run to 15 seeds (per-hotkey difference: skill +0.016 [−0.009, +0.041], weight +1.0 pt [−1.9, +4.0]); sim write-up rewritten from the 0.35 aggregate. 142 tests |
+| 2026-11-30 | Gate 2 | approved; merged | Phase 2 merged into main; work branch restarted from main. Recommendations on the 4 owner questions sent to Ronnie, awaiting his answers |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
