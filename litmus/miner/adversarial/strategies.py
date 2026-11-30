@@ -35,6 +35,8 @@ class EpochContext:
     deadline_s: float
     ref_scores: Callable[[int, int, random.Random], list[Score]]
     peers: dict[str, list[float]] = field(default_factory=dict)  # copier input, by position
+    # Simulator only: prompts with deep sample pools, where repeated queries are realistic.
+    repeat_prompts: tuple[int, ...] = ()
 
 
 class Strategy(Protocol):
@@ -182,7 +184,8 @@ class NaiveRepeat:
     def audit(self, tasks: dict[str, Probe], ctx: EpochContext) -> dict[str, float]:
         out = {}
         for tok, probe in tasks.items():
-            p = ctx.rng.randrange(ctx.n_prompts)
+            pool = ctx.repeat_prompts or tuple(range(ctx.n_prompts))
+            p = ctx.rng.choice(pool)
             got = []
             for _ in range(ctx.budget):
                 try:

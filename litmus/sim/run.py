@@ -77,6 +77,7 @@ def simulate(
                 deadline_s=float(cfg.audit_deadline_s),
                 ref_scores=world.ref_scores,
                 peers=peers,
+                repeat_prompts=getattr(world, "repeat_prompts", ()),
             )
             tasks: dict[str, Probe] = dict(endpoints[miner])
             verdicts[miner] = roster[miner].audit(tasks, ctx)

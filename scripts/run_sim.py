@@ -34,6 +34,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--world", choices=["bank", "synthetic"], default="bank")
     ap.add_argument("--banks", default="models/tmp/banks_full")
+    ap.add_argument("--repeat-banks", default="models/tmp/banks_repeat")
     ap.add_argument("--latency", default="results/2026-11-30_latency_mask.json")
     ap.add_argument("--calibration", default="litmus/miner/engines/calibration_default.json")
     ap.add_argument("--m", type=int, default=32)
@@ -42,11 +43,16 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=50)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tag", default="main")
+    ap.add_argument("--scenario", choices=["main", "sybil"], default="main")
     ap.add_argument("--out-dir", default="results")
     a = ap.parse_args()
     cfg = LitmusConfig(_env_file=None, other_family_enabled=False)
     if a.world == "bank":
-        world = BankWorld.load(a.banks, a.latency, cfg.perturbed_b_stds)
+        world = BankWorld.load(
+            a.banks, a.latency, cfg.perturbed_b_stds, repeat_banks=a.repeat_banks
+        )
+        if not world.repeat_prompts:
+            raise SystemExit("repeat banks missing: naive_repeat can't be simulated faithfully")
         cal = Calibration.load(a.calibration)
     else:
         world = SyntheticWorld(prompt_pool(seed=0, size=60), LatencyModel(1.78, 0.21, 0.92))
@@ -58,16 +64,17 @@ def main() -> None:
             return LoglikAuditor(cal, m=a.m)
         return RutAuditor(cal, m=a.m, score_idx=idx)
 
-    roster = {
-        "honest_a": honest(),
-        "honest_b": honest(),
-        "honest_c": honest(),
+    gamers = {
         "lazy": Lazy(),
         "random": RandomMiner(),
         "copier": Copier(),
         "naive_repeat": NaiveRepeat(cal, m=a.m, method=a.method, score_idx=idx),
         "timing_only": TimingOnly(),
     }
+    if a.scenario == "main":
+        roster = {"honest_a": honest(), "honest_b": honest(), "honest_c": honest(), **gamers}
+    else:  # §6 row 4: one operator runs 3 hotkeys with the same honest method as a solo miner
+        roster = {"op_1": honest(), "op_2": honest(), "op_3": honest(), "solo": honest(), **gamers}
     res = simulate(world, roster, cfg, a.epochs, a.seed)
     summ = summarise(res)
     meta = {

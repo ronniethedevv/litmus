@@ -34,8 +34,13 @@ class Source(Protocol):
 @dataclass
 class BankSource:
     by_p: dict[int, list[Score]]
+    # Pooled deep samples of this source's type for repeat prompts (see build_repeat_banks.py):
+    # 2 samples per prompt per instance can't simulate one prompt asked ~30 times.
+    deep: dict[int, list[Score]] | None = None
 
     def sample(self, prompt_idx: int, rng: random.Random) -> Score:
+        if self.deep is not None and prompt_idx in self.deep:
+            return rng.choice(self.deep[prompt_idx])
         return rng.choice(self.by_p[prompt_idx])
 
 
@@ -147,10 +152,15 @@ class BankWorld:
     perturbed: dict[float, list[Source]]
     quantized: list[Source]
     refs: dict[int, list[Score]]
+    repeat_prompts: tuple[int, ...] = ()
 
     @classmethod
     def load(
-        cls, banks: str | Path, latency_json: str | Path, ladder: tuple[float, ...]
+        cls,
+        banks: str | Path,
+        latency_json: str | Path,
+        ladder: tuple[float, ...],
+        repeat_banks: str | Path | None = None,
     ) -> BankWorld:
         banks = Path(banks)
         sc = json.loads((banks / "scores.json").read_text())
@@ -176,6 +186,28 @@ class BankWorld:
                 perturbed[d["b_std"]].append(src)
             elif d["kind"] == "quantized":
                 quantized.append(src)
+        repeat_prompts: tuple[int, ...] = ()
+        if repeat_banks is not None and (Path(repeat_banks) / "scores.json").exists():
+            rb = Path(repeat_banks)
+            rsc = json.loads((rb / "scores.json").read_text())
+            pools: dict[str, dict[int, list[Score]]] = defaultdict(lambda: defaultdict(list))
+            for stem, s in rsc.items():
+                d = json.loads((rb / f"{stem}.json").read_text())
+                key = d["kind"] if d["kind"] != "perturbed" else f"perturbed_{d['b_std']}"
+                pairs = list(zip(s["ll"], s["lr"], strict=True))
+                for smp, pr in zip(d["samples"], pairs, strict=True):
+                    pools[key][smp["prompt_idx"]].append(pr)
+
+            def attach(sources: list[Source], key: str) -> None:
+                for one in sources:
+                    assert isinstance(one, BankSource)
+                    one.deep = dict(pools[key])
+
+            attach(honest, "honest")
+            for b, srcs in perturbed.items():
+                attach(srcs, f"perturbed_{b}")
+            attach(quantized, "quantized")
+            repeat_prompts = tuple(sorted(pools["honest"]))
         lat = json.loads(Path(latency_json).read_text())
         m, sd = lat["mean_latency_s"], lat["stdev_latency_s"]
         ratio = (m["perturbed"] + m["quantized"]) / (2 * m["honest"])
@@ -187,6 +219,7 @@ class BankWorld:
             dict(perturbed),
             quantized,
             dict(refs),
+            repeat_prompts,
         )
 
     def ref_scores(self, prompt_idx: int, m: int, rng: random.Random) -> list[Score]:
