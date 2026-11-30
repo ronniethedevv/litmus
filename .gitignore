@@ -25,3 +25,4 @@ models/
 
 # Scratch results
 results/tmp/
+.venv-*/

@@ -8,6 +8,7 @@ Phase 0 (in progress)
 |---|---|---|---|
 | 2026-11-30 | P0-T01 | done | pyproject (core/dev/chain/llm extras, hatchling), ruff, pytest, mypy (strict on config/scoring/protocol), `litmus/config.py` with every §9 parameter plus validation, `.env.example`, `.gitignore`. 10 tests pass, ruff and mypy clean |
 | 2026-11-30 | P0-T02 | done | `scripts/setup_cloud.sh` makes a Python 3.12 venv with uv and installs core+dev. Fresh run after `uv cache clean`: 2.2 s |
+| 2026-11-30 | P0-T03 | done | bittensor 11.3.7 introspected; API notes filled; btauth/1 round-trip verified offline; testnet tempo and commit-reveal answered (see API notes) |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
@@ -27,6 +28,18 @@ Phase 0 (in progress)
 ## API notes (verified Bittensor and tool calls)
 | Call / command | Signature or usage | Checked against | Date |
 |---|---|---|---|
+| Package version | `bittensor==11.3.7` (pulls `bittensor-core 0.1.14`), Python 3.12; `btcli --version` = 11.3.7. Installed in `.venv-chain` via the `[chain]` extra | installed pkg (inspect) | 2026-11-30 |
+| v10 names | `bt.Axon`, `bt.Dendrite`, `bt.Synapse`, `bt.StreamingSynapse`, `bt.SubnetsAPI` do not exist. `bt.subtensor` / `bt.wallet` exist only as **modules**; the classes are `bt.Subtensor`, `bt.Wallet` | installed pkg (inspect) | 2026-11-30 |
+| `bt.http_auth.sign` | `sign(wallet, *, method, path, body=b'', receiver_ss58=None, nonce_ns=None) -> dict[str,str]`. Returns headers `X-Bittensor-{Hotkey,Nonce,Receiver,Signature,Version}`; adds `X-Bittensor-Crypto` only for non-sr25519. `path` must include the query string; every retry needs a fresh nonce. `wallet` = anything with `.hotkey` (a `Wallet`, or an object holding a `bittensor.sp_core.Keypair`) | installed pkg (inspect) + offline round-trip with //Alice and //Bob dev keys | 2026-11-30 |
+| `bt.http_auth.verify` | `verify(headers, body, *, method, path, self_hotkey_ss58, expected_crypto_type=None, max_age=10.0, allowed_skew=2.0, require_receiver=True, nonce_store=None, now_ns=None) -> Caller(hotkey_ss58, nonce_ns, crypto_type)`. Raises `AuthError` subclasses `MalformedAuth`, `WrongReceiver`, `StaleRequest`, `BadSignature`, `ReplayedRequest`. **No implicit sr25519 fallback:** pass `expected_crypto_type=bt.CRYPTO_SR25519` or call `configure_verifier` first. Hash the raw body before parsing. `InMemoryNonceStore` provided. Protocol `btauth/1`, version 1 | installed pkg (inspect) + offline test: tampered body → BadSignature, wrong receiver → WrongReceiver, replay → ReplayedRequest | 2026-11-30 |
+| Intents + execution | Chain writes are intent objects run with `client.execute(intent, wallet)` (also `plan`, `preflight`). Client: `bt.Subtensor(network='finney')` (sync and async; `bt.Subtensor('test')` for testnet), plus `bt.SyncClient` / `bt.Client` | installed pkg (inspect) | 2026-11-30 |
+| `bt.ServeAxon` | `ServeAxon(netuid, ip, port, protocol=4, version=1)`. Publishes ip:port on chain and starts no server. The hotkey must be registered; subject to `serving_rate_limit` (default 50 blocks). `ServeAxonTls` and `ResetAxon` also exist | installed pkg (inspect) | 2026-11-30 |
+| `bt.SetWeights` | `SetWeights(netuid, uids=None, weights=None, mechid=0, version_key=0, for_hotkey=None, raw_u16=False)`. Normalises and quantises weights, then picks plain `set_weights` or a **timelock (drand) commit** depending on the subnet's commit-reveal setting; the reveal is automatic. Preflights registration and rate limit. The chain also needs minimum stake plus a validator permit | installed pkg (inspect) | 2026-11-30 |
+| Commit-reveal | Exists. `CommitWeights(..., commit_reveal_version=4)` forces timelock commit; `RevealWeights(netuid, uids, weights, salt, ...)` is the legacy salt flow. Hyperparams `commit_reveal_weights_enabled` (default **true**) and `commit_reveal_period` (default 1 tempo); both owner-settable | installed pkg (inspect) + llms-full.txt hyperparameter table + testnet netuid 1 | 2026-11-30 |
+| Burn | No per-validator 'burn weights' call. Subnet-level emission split `[burn, recycle, owner, validator, miner]` is set by the owner (`set-subnet-emission-weights`); burn + recycle ≤ 0.33; rate-limited to once per 360 blocks. `recycle_or_burn` decides what happens to miner emission aimed at burn UIDs. For the spec §5.2 all-zero fallback, keep uniform weights over responsive miners; burn needs a design decision if wanted | llms-full.txt (emission weights section, errors table) | 2026-11-30 |
+| Metagraph | `bt.metagraph.fetch(client, netuid, *, commitments=True) -> Metagraph | None` gives the typed object (`neurons: list[MetagraphNeuron]` with `uid, hotkey, validator_permit, axon, incentive, ...`). **Package vs docs:** `client.read('metagraph', netuid=...)` returns a raw **dict**, not a `Metagraph` | installed pkg (inspect) + testnet | 2026-11-30 |
+| Registration / subnet | `RegisterSubnet(hotkey_ss58=None)`, `StartCall(netuid)` (owner-only, once, after a minimum delay), `BurnedRegister(netuid, hotkey_ss58=None)`, `PowRegister(...)` (owner must enable PoW), `SetHyperparameter(netuid, name, value)` (owner coldkey) | installed pkg (inspect) | 2026-11-30 |
+| Testnet facts | Endpoint `bt.Subtensor('test')` reachable from the cloud session. Block time **12.0 s** (no fast blocks). `subnet_registration_cost` = **τ1.0** on 2026-11-30 (dynamic). Tempo: newest 25 subnets all **360 blocks = 72 min** (netuid 1 runs 99). Owner may set tempo 360–50,400, at most once per 360 blocks. A 45-min audit deadline fits in one default tempo. With commit-reveal period 1, weights apply about one tempo later | live testnet reads (`block_time`, `subnet_registration_cost`, `subnet_hyperparameters`) | 2026-11-30 |
 
 ## Waiting on Ronnie
 - [ ] Join the Bittensor Discord; request test TAO for an owner wallet (enough for `btcli subnet burn-cost --network test`, plus about 10 test TAO for registering 6 hotkeys). Do this early; it can take days.
@@ -35,9 +48,8 @@ Phase 0 (in progress)
 - [ ] (Optional, Phase 4) OpenRouter API key with a small budget for real-endpoint audits.
 
 ## Open questions
+- Burn fallback: v11 has no per-validator burn weights, only the owner-set subnet emission split (burn + recycle ≤ 33%). Keep the §5.2 all-zero fallback as uniform weights over responsive miners? (Recommended: yes.)
 - `other_family` substitute (D1) is built from a public file, so a miner could fingerprint it directly. Keep it optional, serve it with a secret perturbation too, or drop it? Decide after the Phase 1 sim.
-- Does v11 support weight commit-reveal and burning on our subnet's hyperparameters?
-- What is the testnet tempo, and does the 45-min audit deadline fit inside it?
 
 ## Backlog (not now)
 - Hosting decoys at varied addresses (production indistinguishability)
