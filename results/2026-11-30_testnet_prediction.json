@@ -1,0 +1,79 @@
+{
+  "date": "2026-11-30",
+  "SIMULATED_PREDICTION": true,
+  "line_up": {
+    "miner1": "honest",
+    "miner2": "honest",
+    "miner3": "honest",
+    "miner4": "naive_repeat",
+    "miner5": "lazy"
+  },
+  "seeds": 10,
+  "epochs_per_seed": 60,
+  "how_to_compare": "Live: scripts/deploy/export_run.py. Compare per-role mean raw skill and mean weight share over the last 20 epochs with the CIs below, and the ranking. One validator, so on-chain incentive should follow the validator's weights, one tempo later (commit-reveal period 1).",
+  "raw_skill_per_epoch_by_role": {
+    "honest": {
+      "mean": 0.24124446690356327,
+      "lo": 0.2303124853651091,
+      "hi": 0.2521764484420174,
+      "n": 10
+    },
+    "lazy": {
+      "mean": -0.07522458886687206,
+      "lo": -0.08497458803592885,
+      "hi": -0.06547458969781526,
+      "n": 10
+    },
+    "naive_repeat": {
+      "mean": -0.09875200941468235,
+      "lo": -0.12514900575165214,
+      "hi": -0.07235501307771255,
+      "n": 10
+    }
+  },
+  "weight_share_last20_per_hotkey_by_role": {
+    "honest": {
+      "mean": 0.32966537021225084,
+      "lo": 0.32640333451668935,
+      "hi": 0.33292740590781233,
+      "n": 10
+    },
+    "lazy": {
+      "mean": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 10
+    },
+    "naive_repeat": {
+      "mean": 0.011003889363247456,
+      "lo": 0.0012177822765629901,
+      "hi": 0.020789996449931923,
+      "n": 10
+    }
+  },
+  "ranking_every_honest_above_both_gamers": {
+    "seeds": 10,
+    "of": 10
+  },
+  "naive_repeat_weight_at_least_lazy": {
+    "seeds": 10,
+    "of": 10
+  },
+  "owner_fallback_epochs_D26": {
+    "mean": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "n": 10
+  },
+  "first_epoch_with_miner_weight": {
+    "mean": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "n": 10
+  },
+  "known_differences_from_live": [
+    "Sim endpoints answer from scored real-model sample banks; live decoys generate fresh text (same model, same substitute recipes).",
+    "Sim miners draw reference scores from the bank world; live miners use their own reference cache (120 prompts x 32 samples).",
+    "Live timing, network failures and restarts are not simulated."
+  ]
+}
