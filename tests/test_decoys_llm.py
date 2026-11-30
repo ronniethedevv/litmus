@@ -103,3 +103,13 @@ def test_real_decoys_answer_and_substitutes_differ(tmp_path: Path) -> None:
         json={"prompt": "The capital of France is", "max_tokens": 8},
     )
     assert c.status_code == 200 and c.json()["choices"][0]["text"]
+
+
+def test_claimed_tokenizer_counts_tokens() -> None:
+    pytest.importorskip("llama_cpp")
+    from litmus.gateway.tokens import claimed_tokenizer
+
+    count = claimed_tokenizer(str(Q8))
+    assert count("") == 0
+    assert 1 <= count("Hello") <= 2
+    assert count("Hello world, how are you today?") > count("Hello")

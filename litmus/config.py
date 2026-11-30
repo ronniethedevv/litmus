@@ -43,7 +43,9 @@ class LitmusConfig(BaseSettings):
 
     # --- Gateway (D9) ---
     t_min: float = Field(0.7, ge=0.0)  # temperature floor; provisional
-    max_prompt_tokens: int | None = None  # Gate 0 M3; set in P1-T05
+    max_prompt_tokens: int = Field(512, ge=1)  # Gate 0 M3; provisional
+    max_inflight_per_miner: int = Field(1, ge=1)  # fair queuing (M3)
+    upstream_timeout_s: float = Field(120.0, gt=0)
 
     # --- Commitment (D11) ---
     commit_delta_blocks: int = Field(3, ge=1)  # randomness block = b + delta; provisional
