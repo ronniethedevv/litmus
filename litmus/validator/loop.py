@@ -127,21 +127,29 @@ class EpochRunner:
         tasks = self.load_epoch(sched)
         by_hotkey = {m.hotkey: m for m in responsive}
         deadline = self.wall_clock() + cfg.audit_deadline_s
-        sent = {}
-        for hk in sched.audited_miners:
-            batch = AuditBatch(
-                epoch=epoch,
-                h_seed=commitment.h_seed,
-                deadline_unix=deadline,
-                tasks=tuple(tasks[hk]),
+        audited = list(sched.audited_miners)
+        acks = await asyncio.gather(  # concurrently: one slow miner can't delay the others
+            *(
+                self.transport.send_batch(
+                    by_hotkey[hk],
+                    AuditBatch(
+                        epoch=epoch,
+                        h_seed=commitment.h_seed,
+                        deadline_unix=deadline,
+                        tasks=tuple(tasks[hk]),
+                    ),
+                )
+                for hk in audited
             )
-            sent[hk] = await self.transport.send_batch(by_hotkey[hk], batch)
+        )
+        sent = dict(zip(audited, acks, strict=True))
         got: dict[str, VerdictBatch] = {}
         while True:
-            for hk in sched.audited_miners:
-                if hk in got or not sent[hk]:
-                    continue
-                vb = await self.transport.fetch_verdicts(by_hotkey[hk], epoch)
+            todo = [hk for hk in audited if sent[hk] and hk not in got]
+            fetched = await asyncio.gather(
+                *(self.transport.fetch_verdicts(by_hotkey[hk], epoch) for hk in todo)
+            )
+            for hk, vb in zip(todo, fetched, strict=True):
                 if vb is not None and vb.epoch == epoch and vb.miner_hotkey == hk:
                     got[hk] = vb
             pending = [hk for hk in sched.audited_miners if sent[hk] and hk not in got]

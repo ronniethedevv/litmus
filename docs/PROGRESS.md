@@ -14,7 +14,7 @@ Phase 2 (Gate 1 approved 2026-11-30).
 - Known limits to state in the summary and pitch: naive_repeat is penalised but not zeroed; paced_repeat is roughly tied with honest (repeat-prompt pools pooled across instances may flatter it); row 12 (memorising) can't be simulated with reused banks, so it rests on D10/D11; mixed p = 0.1 is near chance.
 
 **Large local artefacts NOT in git (rebuild in a new environment; about 4–5 h on 4 vCPU)**
-1. `bash scripts/setup_cloud.sh`, then `uv pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --index-strategy unsafe-best-match`, and `uv pip install gguf`
+1. `bash scripts/setup_cloud.sh`, then `uv pip install --no-deps --index-url https://abetlen.github.io/llama-cpp-python/whl/cpu llama-cpp-python==0.3.38 && uv pip install -e '.[llm]'` (only llama-cpp-python comes from the wheel index), and `uv pip install gguf`
 2. `scripts/fetch_models.sh --with-fp16` (Q8_0 + FP16, about 2 min)
 3. `python scripts/build_sample_banks.py` (ref cache plus first-calibration banks, about 1 h) → `models/tmp/banks/`
 4. `python scripts/score_banks_loglik.py` (about 30 min)

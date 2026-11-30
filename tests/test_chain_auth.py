@@ -122,3 +122,20 @@ def test_non_validator_and_unregistered_are_403() -> None:
 def test_policy_validators_must_be_registered() -> None:
     p = CallerPolicy.of(registered={"a"}, validators={"a", "b"})
     assert p.validators == frozenset({"a"})
+
+
+@pytest.mark.parametrize(
+    ("offset_s", "status"),
+    [(-45, 200), (20, 200), (-90, 401), (45, 401)],  # max age 60 s, clock skew 30 s (M5)
+)
+def test_freshness_window_tolerates_real_clock_drift(offset_s: int, status: int) -> None:
+    c = app_for(BOB)
+    h = sign_request(
+        signer(ALICE),
+        method="POST",
+        path="/audit",
+        body=BODY,
+        receiver_ss58=BOB.ss58_address,
+        nonce_ns=time.time_ns() + offset_s * 10**9,
+    )
+    assert post(c, "/audit", BODY, h).status_code == status
