@@ -84,7 +84,7 @@ Only `p_substituted` is scored. `variant_guess` is logged for analysis and the p
 For miner i with scored tasks j = 1..K_i, label y_j and report p_ij:
 - Clip: p ← min(max(p, 0.02), 0.98)
 - Log loss: LL_i = mean_j −[y_j ln p_ij + (1 − y_j) ln(1 − p_ij)]
-- **Own baseline (D2):** π_i = (number of substituted tasks among miner i's scored tasks) / K_i, clipped to [0.02, 0.98]. LL_0,i = −[π_i ln π_i + (1 − π_i) ln(1 − π_i)]. This is the best log loss any constant report can get on miner i's own tasks.
+- **Own baseline (D2, D14):** π̂_i = (number of substituted tasks among miner i's scored tasks) / K_i, and c_i = clip(π̂_i) to [0.02, 0.98]. LL_0,i = −[π̂_i ln c_i + (1 − π̂_i) ln(1 − c_i)]. This is the best log loss any clipped constant report can get on miner i's own tasks. It equals the entropy of π̂_i whenever π̂_i ∈ [0.02, 0.98].
 - **Raw skill: s_i = LL_0,i − LL_i.** It can be negative.
 - A missing or late verdict counts as p = 0.5.
 

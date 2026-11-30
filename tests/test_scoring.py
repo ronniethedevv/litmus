@@ -70,10 +70,12 @@ def test_clip_and_bounds() -> None:
 
 def test_own_share_baseline_edges() -> None:
     assert own_share([1, 0, 0, 0]) == 0.25
-    # all-honest: share 0 is clipped to 0.02 (current §5.1 text; review m1 pending)
-    assert baseline_log_loss([0] * 8, LO, HI) == pytest.approx(
-        -(0.02 * math.log(0.02) + 0.98 * math.log(0.98))
-    )
+    # D14: all-honest -> baseline is the loss of the constant 0.02, so it can't be beaten
+    assert baseline_log_loss([0] * 8, LO, HI) == pytest.approx(-math.log(0.98))
+    assert baseline_log_loss([1] * 8, LO, HI) == pytest.approx(-math.log(0.98))
+    for labels in ([0] * 8, [1] * 8, [1] + [0] * 7):
+        for c in [0.02, 0.1, 0.5, 0.9, 0.98]:
+            assert raw_skill(labels, [c] * len(labels), LO, HI) <= 1e-12
 
 
 @pytest.mark.parametrize(

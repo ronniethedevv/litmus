@@ -42,9 +42,13 @@ def own_share(labels: Sequence[int]) -> float:
 
 
 def baseline_log_loss(labels: Sequence[int], lo: float, hi: float) -> float:
-    """D2 / §5.1: LL_0 = -[pi ln pi + (1 - pi) ln(1 - pi)] with pi = clip(own share)."""
-    pi = clip(own_share(labels), lo, hi)
-    return -(pi * math.log(pi) + (1.0 - pi) * math.log(1.0 - pi))
+    """D2, D14 / §5.1: loss of the best clipped constant on the miner's own tasks.
+
+    LL_0 = -[pi ln c + (1 - pi) ln(1 - c)], pi = own share, c = clip(pi).
+    """
+    pi = own_share(labels)
+    c = clip(pi, lo, hi)
+    return -(pi * math.log(c) + (1.0 - pi) * math.log(1.0 - c))
 
 
 def raw_skill(labels: Sequence[int], probs: Sequence[float], lo: float, hi: float) -> float:
