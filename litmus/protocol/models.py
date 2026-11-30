@@ -103,6 +103,7 @@ class ScheduleEntry(_Frozen):
     token: Token
     miner_hotkey: str = Field(min_length=1, max_length=64)
     real_endpoint: bool = False
+    real_endpoint_id: str | None = Field(default=None, max_length=128)  # which real API (§2.2)
     variant: Variant | None = None
     mixed_p: float | None = Field(default=None, gt=0.0, lt=1.0)
     latency_masked: bool = False
@@ -120,6 +121,8 @@ class ScheduleEntry(_Frozen):
             if self.variant is not None or self.latency_masked or self.lora_seed is not None:
                 raise ValueError("real endpoints carry no variant, masking or LoRA")
             return self
+        if self.real_endpoint_id is not None:
+            raise ValueError("real_endpoint_id is only for real endpoints")
         if self.variant is None:
             raise ValueError("decoy entries need a variant")
         if (self.variant is Variant.MIXED) != (self.mixed_p is not None):
@@ -146,6 +149,8 @@ class EpochSchedule(_Frozen):
     evader_window_s: int = Field(default=600, ge=1)
     evader_burst_factor: float = Field(default=2.0, gt=0.0)
     quant_mix_rules: tuple[tuple[str, str], ...] = ()
+    # §2.2: the pool of real (unscored) endpoints this epoch drew from; ids only, no URLs
+    real_endpoint_ids: tuple[str, ...] = ()
     entries: tuple[ScheduleEntry, ...]
 
     @model_validator(mode="after")

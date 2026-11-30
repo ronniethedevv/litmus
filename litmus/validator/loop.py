@@ -84,7 +84,9 @@ class EpochRunner:
         wall_clock: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         log: Callable[[str], None] = print,
+        real_endpoint_ids: Sequence[str] = (),
     ) -> None:
+        self.real_endpoint_ids = tuple(real_endpoint_ids)  # §2.2 pool (unscored)
         self.cfg, self.chain, self.transport = cfg, chain, transport
         self.load_epoch, self.store, self.dry_run = load_epoch, store, dry_run
         self.poll_s, self.block_wait_s = poll_s, block_wait_s
@@ -138,6 +140,7 @@ class EpochRunner:
             block_hash=block_hash,
             responsive_miners=hotkeys,
             cfg=cfg,
+            real_endpoint_ids=self.real_endpoint_ids,
         )
         tasks = self.load_epoch(sched)
         by_hotkey = {m.hotkey: m for m in responsive}
@@ -192,6 +195,15 @@ class EpochRunner:
         self.store.save_scores(scores)
         self.store.save_reveal(reveal, w)
         self.store.save_epoch_scores(epoch, skills, scores, w)
+        real_rows = [  # §2.2/§7: verdicts on real endpoints feed the product, never the score
+            (e.real_endpoint_id, hk, v.p_substituted, v.n_queries)
+            for hk, vb in got.items()
+            for v in vb.verdicts
+            for e in sched.entries_for(hk)
+            if e.real_endpoint and e.token == v.token and e.real_endpoint_id
+        ]
+        if real_rows:
+            self.store.save_real_verdicts(epoch, real_rows)
         if self.dry_run:
             self.log("DRY RUN: would set weights " + json.dumps(w, sort_keys=True))
         else:

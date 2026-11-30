@@ -72,6 +72,7 @@ def verify_reveal(
             block_hash=chain_block_hash,
             responsive_miners=reveal.responsive_miners,
             cfg=cfg,
+            real_endpoint_ids=reveal.schedule.real_endpoint_ids,
         )
         rep.checks["derivation"] = derived.canonical_json() == reveal.schedule.canonical_json()
     except ValueError as e:  # malformed reveal

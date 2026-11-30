@@ -70,8 +70,8 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
 | P4-T01 | Leaderboard page: miner skill over time, attack demos, decoy commit/reveal log; real-endpoint trust table if available | Static HTML builds from the store | done (private; real-endpoint table waits for P4-T02) |
-| P4-T02 | Optional real endpoints: 2–3 OpenRouter open-weight model providers for the claimed model family (needs Ronnie's key and a small budget); unscored | Trust scores shown with statistical wording | todo |
-| P4-T03 | Audit API stub: `GET /trust/{endpoint_id}` | Documented in README | todo |
+| P4-T02 | Optional real endpoints: 2–3 OpenRouter open-weight model providers for the claimed model family (needs Ronnie's key and a small budget); unscored | Trust scores shown with statistical wording | plumbing done; needs an API key and a provider serving the claimed model |
+| P4-T03 | Audit API stub: `GET /trust/{endpoint_id}` | Documented in README | done (GET /trust, /trust/{id}) |
 | P4-T04 | Mechanism write-up: `docs/MECHANISM.md` for judges, a shorter judge-facing version of docs/02 with the sim plots | Done | draft (live numbers pending) |
 | P4-T05 | Stretch, only if ahead: second mechanism (Bittensor supports multiple mechanisms per subnet). Canary-leak detection, or tool-call tampering detection with decoys that leak or tamper | Only after everything above is done | todo |
 

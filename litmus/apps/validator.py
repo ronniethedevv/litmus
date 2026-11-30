@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import secrets
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from litmus.config import LitmusConfig
 from litmus.decoys.engine import FakeEngine
 from litmus.decoys.evader import load_benchmark_hashes
 from litmus.decoys.server import DecoyFarm, create_decoy_app
+from litmus.gateway.real import load_real_endpoints
 from litmus.gateway.router import (
     Gateway,
     GatewayConfig,
@@ -34,6 +36,7 @@ from litmus.gateway.router import (
     mint_token,
 )
 from litmus.protocol import AuditTask, EpochSchedule
+from litmus.report.trust import trust_scores
 from litmus.validator.loop import EpochRunner, MinerInfo
 from litmus.validator.store import Store
 from litmus.validator.stub_chain import StubChain
@@ -86,6 +89,11 @@ async def amain(a: argparse.Namespace) -> None:
             flash_attn=sched.honest_flash_attn,
         )
 
+    real_eps = load_real_endpoints(cfg.real_endpoints_path)  # §2.2, unscored
+    real_by_id = {e.id: e for e in real_eps}
+    if real_eps:
+        print(f"real endpoints (unscored): {', '.join(real_by_id)}", flush=True)
+
     def load_epoch(sched: EpochSchedule) -> dict[str, list[AuditTask]]:
         farm = DecoyFarm(
             engine_for(sched),
@@ -115,7 +123,12 @@ async def amain(a: argparse.Namespace) -> None:
         tasks: dict[str, list[AuditTask]] = {}
         for e in sched.entries:
             pub = mint_token()
-            routes[pub] = Route(e.miner_hotkey, Upstream("decoy", e.token), cfg.budget_b)
+            if e.real_endpoint:  # §2.2: same gateway, same budget, unscored
+                ep = real_by_id[e.real_endpoint_id or ""]
+                up = Upstream("real", ep.base_url, ep.model, ep.api_key_env, ep.extra_body)
+            else:
+                up = Upstream("decoy", e.token)
+            routes[pub] = Route(e.miner_hotkey, up, cfg.budget_b)
             tasks.setdefault(e.miner_hotkey, []).append(
                 AuditTask(
                     token=e.token,
@@ -126,6 +139,8 @@ async def amain(a: argparse.Namespace) -> None:
                 )
             )
         gw.load_epoch(routes)
+        for ts in tasks.values():  # position must not tell decoys from real endpoints
+            secrets.SystemRandom().shuffle(ts)
         return tasks
 
     if a.chain == "stub":
@@ -135,18 +150,25 @@ async def amain(a: argparse.Namespace) -> None:
 
         chain = SubtensorChain(a.chain, _netuid(a), signer)
     store = Store(a.db)
+    real_models = {e.id: e.model for e in real_eps}
     runner = EpochRunner(
         cfg,
         chain,
         SignedMinerTransport(signer, hotkey),
         load_epoch,
         store,
+        real_endpoint_ids=[e.id for e in real_eps],
         dry_run=not a.set_weights,
         poll_s=a.poll_s,
         block_wait_s=a.block_s,
     )
     server = uvicorn.Server(
-        uvicorn.Config(create_gateway_app(gw, store), host=a.host, port=a.port, log_level="warning")
+        uvicorn.Config(
+            create_gateway_app(gw, store, lambda: trust_scores(store, cfg, real_models)),
+            host=a.host,
+            port=a.port,
+            log_level="warning",
+        )
     )
     serve = asyncio.create_task(server.serve())
     print(f"validator {hotkey}: gateway on {a.host}:{a.port} ({a.public_url})", flush=True)

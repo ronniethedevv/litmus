@@ -1,0 +1,9 @@
+[
+  {
+    "id": "example-provider-1",
+    "base_url": "https://openrouter.ai/api/v1",
+    "model": "REPLACE-with-a-provider-model-id-serving-Qwen2.5-0.5B-Instruct",
+    "api_key_env": "OPENROUTER_API_KEY",
+    "extra_body": {"provider": {"order": ["REPLACE-with-one-provider-name"], "allow_fallbacks": false}}
+  }
+]
