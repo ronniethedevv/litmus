@@ -1,0 +1,121 @@
+"""Every tunable parameter from docs/02 §9, in one place.
+
+Override any field with an environment variable prefixed ``LITMUS_`` (for example
+``LITMUS_K_DECOYS=8``). Fields marked provisional are re-proposed after the
+Phase 0 measurements or the Phase 1 sim (PROGRESS.md decisions D4, D5).
+"""
+
+from __future__ import annotations
+
+from typing import Self
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+VARIANTS_SUBSTITUTED: tuple[str, ...] = (
+    "quantized",
+    "perturbed",
+    "mixed",
+    "evader",
+    "other_family",
+)
+
+
+class LitmusConfig(BaseSettings):
+    """Mechanism and deployment parameters (docs/02 §9)."""
+
+    model_config = SettingsConfigDict(env_prefix="LITMUS_", env_file=".env", extra="ignore")
+
+    # --- Models (§2) ---
+    claimed_model: str = "Qwen2.5-0.5B-Instruct-Q8_0"
+    models_dir: str = "./models"
+
+    # --- Assignments (§3) --- provisional: K, N, B, max_tokens, deadline (D4)
+    k_decoys: int = Field(10, ge=1)
+    m_real_min: int = Field(0, ge=0)
+    m_real_max: int = Field(3, ge=0)
+    n_miners: int = Field(5, ge=1)
+    pi_min: float = Field(0.5, gt=0.0, lt=1.0)
+    pi_max: float = Field(0.7, gt=0.0, lt=1.0)
+    budget_b: int = Field(120, ge=1)
+    max_tokens: int = Field(64, ge=1)
+    audit_deadline_s: int = Field(45 * 60, ge=60)
+
+    # --- Scoring (§5) ---
+    clip_lo: float = 0.02
+    clip_hi: float = 0.98
+    missing_p: float = 0.5
+    ema_alpha: float = Field(0.2, gt=0.0, le=1.0)
+
+    # --- Evader (§2.3) --- burst and benchmark list provisional (D5)
+    evader_repeat_r: int = Field(3, ge=1)
+    evader_window_s: int = Field(10 * 60, ge=1)
+    evader_burst_floor: int = Field(4, ge=1)
+    evader_burst_factor: float = Field(2.0, gt=0.0)
+    evader_burst_window_s: int = Field(60, ge=1)
+    benchmark_prompts_per_source: int = Field(500, ge=0)
+    benchmark_sources: tuple[str, ...] = (
+        "alpaca_eval",
+        "mt_bench",
+        "gsm8k_test",
+        "mmlu_test",
+        "humaneval",
+        "model_equality_testing",
+        "llm_api_audit",
+    )
+
+    # --- Variants (§2.1) --- mix provisional (D5)
+    mixed_p: tuple[float, ...] = (0.1, 0.3, 0.5)
+    variant_mix: dict[str, float] = {
+        "quantized": 0.25,
+        "perturbed": 0.25,
+        "mixed": 0.20,
+        "evader": 0.20,
+        "other_family": 0.10,
+    }
+    other_family_enabled: bool = True
+    latency_masked_share: float = Field(0.5, ge=0.0, le=1.0)
+    # Set in P0-T05 (D1); None means "not chosen yet".
+    perturbation_scale: float | None = None
+    lora_rank: int | None = None
+    serving_n_threads: tuple[int, ...] | None = None
+    serving_n_batch: tuple[int, ...] | None = None
+    serving_n_ctx: tuple[int, ...] | None = None
+
+    # --- Product (§7) ---
+    trust_min_percentile: float = Field(25.0, ge=0.0, le=100.0)
+
+    # --- Deployment ---
+    network: str = "test"
+    netuid: int = 0
+    wallet_name: str = "litmus-owner"
+    wallet_hotkey: str = "default"
+    gateway_url: str = "http://127.0.0.1:8100"
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if not 0.0 < self.clip_lo < self.clip_hi < 1.0:
+            raise ValueError("need 0 < clip_lo < clip_hi < 1")
+        if self.pi_min > self.pi_max:
+            raise ValueError("pi_min must be <= pi_max")
+        if self.m_real_min > self.m_real_max:
+            raise ValueError("m_real_min must be <= m_real_max")
+        if set(self.variant_mix) - set(VARIANTS_SUBSTITUTED):
+            raise ValueError(f"unknown variant in variant_mix: {self.variant_mix}")
+        if abs(sum(self.variant_mix.values()) - 1.0) > 1e-9:
+            raise ValueError("variant_mix must sum to 1")
+        if any(not 0.0 < p < 1.0 for p in self.mixed_p):
+            raise ValueError("mixed_p values must be in (0, 1)")
+        return self
+
+    def effective_variant_mix(self) -> dict[str, float]:
+        """Variant mix with other_family's share moved to perturbed when it is disabled."""
+        mix = dict(self.variant_mix)
+        if not self.other_family_enabled:
+            mix["perturbed"] = mix.get("perturbed", 0.0) + mix.pop("other_family", 0.0)
+        return mix
+
+    def evader_burst_threshold(self) -> int:
+        """Max requests per burst window before a request counts as audit-like (§2.3)."""
+        even_rate = self.budget_b * self.evader_burst_window_s / self.audit_deadline_s
+        return max(self.evader_burst_floor, int(self.evader_burst_factor * even_rate))

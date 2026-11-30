@@ -6,6 +6,8 @@ Phase 0 (in progress)
 ## Status log
 | Date | Task | Result | Notes |
 |---|---|---|---|
+| 2026-11-30 | P0-T01 | done | pyproject (core/dev/chain/llm extras, hatchling), ruff, pytest, mypy (strict on config/scoring/protocol), `litmus/config.py` with every §9 parameter plus validation, `.env.example`, `.gitignore`. 10 tests pass, ruff and mypy clean |
+| 2026-11-30 | P0-T02 | done | `scripts/setup_cloud.sh` makes a Python 3.12 venv with uv and installs core+dev. Fresh run after `uv cache clean`: 2.2 s |
 
 ## Decisions
 | Date | Decision | Reason | Approved by |
