@@ -1,7 +1,45 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 1 (Gate 0 approved 2026-11-30)
+Phase 1 (Gate 0 approved 2026-11-30). P1-T01–T06 and T08 done; **T07 and T09 in progress**; T10 todo.
+
+## Handover (read this first if you are picking the project up cold)
+*Last updated 2026-11-30. Keep this section current whenever work stops mid-task.*
+
+**Where we are**
+- P1-T07 (reference miner): the method is decided as RUT (D18), with the substitute ladder (D15) and B = 30 (D17). Outstanding: the full-size RUT comparison (`scripts/eval_rut.py` → `results/<date>_rut_eval.json`). It chooses the reference-cache size m and the shipped calibration `litmus/miner/engines/calibration_default.json`, which doesn't exist yet. Write it from the chosen combo's `calibration_all_audits` (RUT log-rank unless the comparison says otherwise; get Ronnie's OK if the result contradicts D18). Then mark T07 done.
+- P1-T09 (simulator): code done and tested on a synthetic world (`litmus/sim/run.py`, `scripts/run_sim.py`). Outstanding:
+  1. the official 50-epoch run on the real-model world: `python scripts/run_sim.py --world bank --epochs 50 --seed 1 --tag main`
+  2. extra seeds, so no single seed carries the result
+  3. the sybil scenario (§6 row 4)
+  4. the D5 checks (evader burst threshold, variant mix; the benchmark-prompt list is still in the backlog)
+  5. verify every ROADMAP acceptance item against the output files
+  Results are SIMULATED and must be labelled so.
+- P1-T10 (commit/reveal + `verify_schedule.py`): todo. `litmus/validator/assign.py` already derives schedules from HMAC(seed, block hash) (D11). T10 adds the Commitment/Reveal flow (`litmus/protocol` has the models) and the miners' verification script.
+- Then Gate 1: fresh reviewer subagent against §6, a summary for Ronnie, wait for approval.
+
+**Large local artefacts NOT in git (rebuild in a new environment; about 4–5 h on 4 vCPU)**
+1. `bash scripts/setup_cloud.sh`, then `uv pip install -e '.[llm]' --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --index-strategy unsafe-best-match`, and `uv pip install gguf`
+2. `scripts/fetch_models.sh --with-fp16` (Q8_0 + FP16, about 2 min)
+3. `python scripts/build_sample_banks.py` (ref cache plus first-calibration banks, about 1 h) → `models/tmp/banks/`
+4. `python scripts/score_banks_loglik.py` (about 30 min)
+5. `python scripts/build_pilot_banks.py`, then `python scripts/score_banks_loglik.py models/tmp/banks_pilot` (about 30 min)
+6. `python scripts/build_full_banks.py` (about 35 min) → `models/tmp/banks_full/`
+7. `python scripts/gen_extra_refs.py` (about 30 min), then `python scripts/score_banks_rut.py` (about 50 min), then `python scripts/eval_rut.py`
+Banks are random samples, so a rebuild gives statistically equivalent but not identical numbers. The committed `results/*.json` are the record.
+
+**Working agreements (from Ronnie)**
+- No AI attribution anywhere (CLAUDE.md rule 8).
+- At each approved phase gate: open a PR from the work branch into `main` and merge it yourself (regular merge commit), then restart the work branch from `main`. Don't merge mid-phase.
+- Ronnie is phone-first: short updates, copy-paste commands in code blocks.
+- Never present synthetic or simulated numbers as measurements. Wait for thorough confirmation before calling results final.
+
+**Environment gotchas seen so far**
+- The bittensor MCP server presents an unverifiable certificate (D8): use the package, `btcli --help` and llms-full.txt.
+- github.com (llama.cpp releases) and arxiv.org were blocked from the cloud session. Everything here uses pip packages only. Ronnie can upload papers.
+- Background job chains: don't wait with `pgrep -f <name>` inside a shell whose own command line contains `<name>` (it matches itself and waits forever).
+- `ruff format` rewraps code, so later scripted string replacements must match the formatted text.
+- Don't use Python's `hash()` in tests (it's randomised per process).
 
 ## Status log
 | Date | Task | Result | Notes |

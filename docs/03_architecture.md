@@ -4,48 +4,45 @@
 **Core logic has no chain dependency.** The decoys, gateway, scoring and simulator run on a laptop or in CI with no blockchain. The only package that imports `bittensor` is `litmus/chain/`. That keeps us shipping even if testnet or the v11 SDK causes trouble.
 
 ## Repo layout
+Status: ✅ built, 🟡 partial, ⬜ planned.
 ```
 litmus/
-  config.py            # pydantic-settings; every tunable from spec §9
-  protocol/            # pydantic models: AuditTask, AuditVerdict, EpochSchedule, Commitment
+  config.py              ✅ every tunable from spec §9 (pydantic-settings, LITMUS_ env prefix)
+  protocol/models.py     ✅ AuditTask/Batch, AuditVerdict/Batch, ScheduleEntry, EpochSchedule, Commitment, Reveal
+  scoring/skill.py       ✅ clip, log loss, own-share baseline (D2/D14), raw skill, EMA (D3), weights
   decoys/
-    server.py          # FastAPI, OpenAI-compatible /v1/chat/completions + /v1/completions
-    variants.py        # honest, quantized, perturbed, other_family, mixed, evader, latency_masked
-    substitutes.py     # per-epoch secret substitutes (custom quant mix, perturbation/LoRA) from the epoch seed
-    evader.py          # audit-likeness detector (spec §2.3)
-    models.py          # GGUF loading via llama-cpp-python; model registry
+    engine.py            ✅ Engine seam: LlamaEngine (per-task LoRA hot-swap) / FakeEngine
+    substitutes.py       ✅ secret quant mixes (Q4_0/Q3_K_M + overrides) and random LoRAs (D1, D10, D15)
+    variants.py          ✅ routing: honest (zero-LoRA path), perturbed, quantized, other_family, mixed, evader
+    evader.py            ✅ §2.3 audit-likeness detector
+    latency.py           ✅ online honest latency profile + masking
+    server.py            ✅ OpenAI-compatible decoy server (DecoyFarm)
   gateway/
-    router.py          # opaque token → decoy or real upstream; per-token budget (429)
-    normalize.py       # strip and normalise headers/ids; recompute usage with the claimed tokenizer
+    router.py            ✅ opaque tokens, budget/429, D9 sampling floor + secret seeds, prompt cap, fair queuing
+    normalize.py         ✅ rebuild responses from choice text only; fixed error bodies
+    tokens.py            ✅ claimed-model tokenizer (vocab-only)
   miner/
-    server.py          # FastAPI: POST /audit (btauth/1-verified), returns verdicts
-    engines/
-      met_mmd.py       # reference auditor (Hamming-kernel MMD two-sample test)
-      calibrate.py     # statistic → p_substituted
-      prompts.py       # diverse prompt pool + pacing
-      ref_cache.py     # precomputed, cached reference samples from the local claimed model
-    adversarial/       # lazy, random, copier, naive_repeat, timing_only
+    engines/rut.py       ✅ Rank-based Uniformity Test (D18; exact finite-m ranks)
+    engines/loglik.py    ✅ local scorer (log-likelihood, log-rank) + permutation test
+    engines/met_mmd.py   ✅ Hamming-MMD (optional second engine)
+    engines/calibrate.py ✅ logistic calibration, AUROC
+    engines/prompts.py   ✅ stealthy prompt pool + pacing
+    engines/ref_cache.py ✅ precomputed reference samples
+    engines/auditor.py   🟡 live auditor (MMD-based; switch to RUT when wiring the miner server, P2-T02)
+    adversarial/         ✅ RutAuditor, Lazy, RandomMiner, Copier, NaiveRepeat, TimingOnly
+    server.py            ⬜ P2-T02
   validator/
-    loop.py            # per-epoch: schedule → commit → dispatch → collect → score → reveal → set_weights
-    assign.py          # per-miner assignments, opaque tokens
-    store.py           # SQLite: epochs, tasks, verdicts, scores, commitments
-  scoring/
-    skill.py           # pure functions: clip, logloss, baseline, skill, EMA, weights
-  chain/               # ONLY place that imports bittensor (v11)
-    client.py          # subtensor connection, metagraph, set_weights, ServeAxon
-    auth.py            # bt.http_auth sign/verify wrappers (btauth/1)
+    assign.py            ✅ HMAC(seed, block hash)-derived schedules, audited subset (D11, D12)
+    loop.py, store.py    ⬜ P2-T03
   sim/
-    run.py             # offline epochs with N simulated miners → results/*.csv + plots
-  web/
-    leaderboard.py     # static HTML from the store (miner scores + real-endpoint trust)
-scripts/
-  setup_cloud.sh       # Claude Code cloud environment setup (deps only, fast)
-  fetch_models.sh      # downloads GGUFs into ./models (not committed)
-  localnet/            # notes and scripts for the local chain, if we use it
-  deploy/              # VPS: docker-compose or systemd units, wallet setup, testnet registration
-results/               # committed outputs (CSV, PNG, JSON) that back every claim
-tests/
-docs/
+    env.py               ✅ simulated endpoints (BankWorld: real-model scores; SyntheticWorld: tests)
+    run.py, plots.py     ✅ multi-epoch simulator, CSV/JSON/PNG
+    leak.py              ✅ metadata leak test
+  chain/                 ⬜ the ONLY place that imports bittensor (P2)
+  web/                   ⬜ leaderboard (P4)
+scripts/                 setup, model fetch, every measurement/eval script behind results/ (see PROGRESS Handover)
+results/                 committed outputs backing every number
+tests/                   pytest; `-m "not llm"` skips the real-model tests
 ```
 
 ## Data flow per epoch (validator)
@@ -59,7 +56,7 @@ docs/
 8. `web/leaderboard.py` regenerates the page.
 
 ## Models (CPU)
-- Claimed model: **Qwen2.5-0.5B-Instruct, Q8_0 GGUF** (official Qwen GGUF repo on Hugging Face; confirm the exact filename in Phase 0). The only public reference.
+- Claimed model: **Qwen2.5-0.5B-Instruct, Q8_0 GGUF** (`qwen2.5-0.5b-instruct-q8_0.gguf`, official Qwen GGUF repo). The only public reference.
 - Substitutes are **secret and regenerated every epoch** (docs/02 §2.1, D1): a custom quant mix of the claimed model (llama-quantize tensor-type overrides), a seeded weight perturbation or random LoRA adapter, and optionally a similar-size model from another family. `decoys/substitutes.py` builds them from the epoch seed.
 - Honest decoys and substitutes run with per-epoch seeded serving settings (threads, batch, context).
 - Miners keep their own local copy of the claimed model and precompute and cache reference samples.
