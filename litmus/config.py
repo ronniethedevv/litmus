@@ -89,12 +89,12 @@ class LitmusConfig(BaseSettings):
 
     # --- Variants (§2.1) --- mix provisional (D5)
     mixed_p: tuple[float, ...] = (0.1, 0.3, 0.5)
-    variant_mix: dict[str, float] = {
-        "quantized": 0.25,
-        "perturbed": 0.25,
-        "mixed": 0.20,
-        "evader": 0.20,
-        "other_family": 0.10,
+    variant_mix: dict[str, float] = {  # D25: evader 0.35, the rest scaled from the D5 mix
+        "quantized": 0.203125,
+        "perturbed": 0.203125,
+        "mixed": 0.1625,
+        "evader": 0.35,
+        "other_family": 0.08125,
     }
     other_family_enabled: bool = True
     benchmark_hashes_path: str | None = "data/benchmark_hashes.txt"  # D5/D23

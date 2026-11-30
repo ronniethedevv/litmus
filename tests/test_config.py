@@ -26,11 +26,11 @@ def test_defaults_match_spec_section_9() -> None:
     assert c.trust_min_percentile == 25.0
     assert c.netuid is None
     assert c.variant_mix == {
-        "quantized": 0.25,
-        "perturbed": 0.25,
-        "mixed": 0.20,
-        "evader": 0.20,
-        "other_family": 0.10,
+        "quantized": 0.203125,
+        "perturbed": 0.203125,
+        "mixed": 0.1625,
+        "evader": 0.35,
+        "other_family": 0.08125,
     }
 
 
@@ -44,7 +44,7 @@ def test_burst_threshold_spec_formula() -> None:
 def test_other_family_disabled_moves_share_to_perturbed() -> None:
     mix = LitmusConfig(_env_file=None, other_family_enabled=False).effective_variant_mix()
     assert "other_family" not in mix
-    assert mix["perturbed"] == pytest.approx(0.35)
+    assert mix["perturbed"] == pytest.approx(0.203125 + 0.08125)
     assert sum(mix.values()) == pytest.approx(1.0)
 
 

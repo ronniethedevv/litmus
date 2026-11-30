@@ -1,7 +1,7 @@
 # PROGRESS — Litmus
 
 ## Current phase
-Phase 1 tasks all done (P1-T01–T10); Gate 1 review next.
+Phase 2 (Gate 1 approved 2026-11-30).
 
 ## Handover (read this first if you are picking the project up cold)
 *Last updated 2026-11-30. Keep this section current whenever work stops mid-task.*
@@ -93,6 +93,7 @@ Banks are random samples, so a rebuild gives statistically equivalent but not id
 | 2026-11-30 | D22 (Gate 1 M1). Every substituted decoy is latency-masked, and every decoy response, honest included, is padded to one common target latency distribution learned from all routes | Half-masking left a timing channel a hybrid miner could exploit (a decoy-hardware quirk that doesn't carry over to real endpoints); masking only substitutes made them slower than honest | Ronnie |
 | 2026-11-30 | D23 (Gate 1 M4). Evader trigger parameters (R, W, burst factor) are drawn secretly per epoch from committed ranges and stored in the schedule, so they are revealed and verifiable afterwards. Build the benchmark-prompt list. Simulate a paced-repeat miner | Public fixed thresholds let a paced-repeat miner get repeat efficiency without tripping the evader | Ronnie |
 | 2026-11-30 | D24 (Gate 1 M2). No penalty for a validator that aborts an epoch or withholds a reveal on testnet (we run the only validator); documented as a known limit, with penalties on the mainnet roadmap. The simple M2 fixes go ahead: the randomness block is derived as epoch start + δ, verification checks on-chain commitment inclusion before it, and the reveal carries hashes of miners' verdict batches | Single-validator testnet; protocol fixes are cheap | Ronnie |
+| 2026-11-30 | D25 (Gate 1). Evader share of substituted decoys raised to 0.35; the other variants keep their D5 proportions. Gate 1 approved | Sweep: naive_repeat skill −0.041 [−0.075, −0.007] at 0.35 vs +0.055 at 0.20; honest +0.237 (3 seeds). The headline 10-seed results in results/2026-11-30_sim_README.md were run at 0.20 and are re-run at 0.35 (and the calibration refitted with 0.35 weights) during Phase 2 | Ronnie |
 | 2026-11-30 | D8. Bittensor MCP server skipped for now; check APIs against the installed package, `btcli --help`, the migration guide and llms-full.txt. `.mcp.json` stays in place | bittensor-mcp.flamewire.io serves a Cloudflare Origin Certificate, which public clients can't verify (UNABLE_TO_VERIFY_LEAF_SIGNATURE) | Ronnie |
 
 ## API notes (verified Bittensor and tool calls)
@@ -190,7 +191,6 @@ Order matters: test TAO can take days, and it needs a wallet address, which need
 - [ ] **6. Optional, Phase 4:** OpenRouter API key with a small budget for real-endpoint audits.
 
 ## Open questions
-- **D5 evader share (tunable, needs your call at Gate 1):** at the default 0.20, naive_repeat keeps about 5% weight; at 0.35 its skill turns negative (−0.041 [−0.075, −0.007], 3 seeds) and honest skill rises (+0.237). Proposal: raise the evader share to 0.35, taking the extra share proportionally from the other substituted variants. Paced repetition stays competitive either way.
 - ~~D1 serving variation~~ resolved by D9.
 - *(old)* **D1 serving variation doesn't work as specified.** Varying threads, batch and micro-batch leaves honest outputs byte-identical to a miner's local copy (0/12 differ), even when sampling with the same seed. Proposal: (a) the gateway replaces any client `seed` with a secret per-request seed, so sampled outputs can't be replayed; (b) honest decoys toggle flash-attention per epoch (same maths, different float order; greedy differs on 6/12), which mimics the numeric noise of real providers on other hardware. Don't use a q8_0 KV cache for honest decoys: it quantizes state, so it's closer to a cheap substitution. Consequence: honest numeric noise is about as large as a weak LoRA (b_std 0.002 → 5/12), so perturbed-substitute strength has to be calibrated in the Phase 1 sim so that it is detectable by a statistical test but not by exact match.
 - *(adopted in D10)* **Cheapest secret substitutes (D1 proposal).** `perturbed`: a random rank-8 LoRA built per epoch with `gguf` (0.03–0.10 s, 5.8 MB, applied at load over the public Q8_0). `quantized`: a per-epoch quant mix from FP16 through the wheel's `llama_model_quantize` with seeded `tt_overrides` (~6 s, 656 MB). Together that is well under a minute per epoch, with no compile and no GitHub. The validator needs the FP16 file (`fetch_models.sh --with-fp16`). LoRA scale and quant-mix rules are tuned in the Phase 1 sim.

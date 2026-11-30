@@ -40,7 +40,7 @@ Miners therefore need a statistical test over samples, which is the skill that t
 | `evader` | 1 | Serves honest when a request looks like an audit (§2.3), otherwise a substitute |
 | `latency_masked` | — | Superseded by D22: every decoy response, honest included, is padded to one common target latency distribution |
 
-**Variant mix among substituted decoys** *(provisional, tunable; checked in the Phase 1 sim)*: quantized 0.25, perturbed 0.25, mixed 0.20, evader 0.20, other_family 0.10. If other_family is disabled, its share goes to perturbed. Latency (D22): every decoy response is padded to a common target latency distribution (learned online from all routes, with headroom so that almost no response exceeds its target), so response time carries no information about the variant.
+**Variant mix among substituted decoys** *(tunable; D25)*: evader 0.35; the rest keep the D5 proportions: quantized 0.203, perturbed 0.203, mixed 0.163, other_family 0.081. If other_family is disabled, its share goes to perturbed. Raised from 0.20 after the evader-share sweep (results/2026-11-30_sim_aggregate.json): at 0.35 naive repeated-prompt auditing has negative skill. Latency (D22): every decoy response is padded to a common target latency distribution (learned online from all routes, with headroom so that almost no response exceeds its target), so response time carries no information about the variant.
 
 Hard rule: decoys must not leak their variant through headers, response IDs, system fingerprints, the `model` field, error messages, or prompt token counts. The gateway recomputes `usage` with the claimed model's tokenizer, so a substitute with a different tokenizer can't leak through it. The leak test (Phase 1) checks only fields that are **constant by design** (D7). Completion text, completion length and latency are real model signals, not leaks; latency is handled by `latency_masked`.
 
@@ -184,7 +184,7 @@ Compute-bound parameters were set by D13 (Option A) from measured CPU throughput
 | evader burst | > max(4, 2 · B · 60 s / deadline) requests per 60 s (= 4 with D13) | provisional |
 | benchmark prompt list | first 500 of AlpacaEval, MT-Bench, GSM8K test, MMLU test, HumanEval + MET and llm-api-audit prompt sets | provisional |
 | mixed p | {0.1, 0.3, 0.5} | |
-| variant mix (substituted) | quantized 0.25, perturbed 0.25, mixed 0.20, evader 0.20, other_family 0.10 | provisional |
+| variant mix (substituted) | evader 0.35; quantized 0.203, perturbed 0.203, mixed 0.163, other_family 0.081 | D25 |
 | latency_masked share | 0.5 of substituted | provisional |
 | per-task LoRA rank / b_std | rank 8; perturbed b_std ∈ {0.02, 0.05}; quantized b_std 0.002 | D10, D15 |
 | quant-mix base | Q4_0 or Q3_K_M, chosen per epoch | D15 |
