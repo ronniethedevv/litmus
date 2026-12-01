@@ -16,10 +16,12 @@ Evidence (cite these exact sources; don't embellish):
 
 ## Why existing subnets don't cover this
 Several Bittensor subnets already verify inference. Each one verifies **its own miners**:
-- SN53 engy: TOPLOC activation fingerprints
-- SN96 Verathos: sumcheck proofs over Merkle-committed weights
-- SN2: zkML proof-of-inference
-- SN28: TEE routing
+- SN53 engy: TOPLOC activation fingerprints on its miners' responses, weights pinned by a Merkle root (github.com/hanlinai/engy)
+- SN96 Verathos: since 2026-10-15 "Verathos Decide", validators recompute a hidden sample of its operators' requests in fp32 and compare probability vectors; the earlier design used commitments plus canary audits (github.com/verathos-ai/verathos)
+- SN2 Dani Labs (formerly Omron / DSperse): zkML proof-of-inference from its miners (github.com/inference-labs-inc/subnet-2)
+- SN28 gm (SayGM): a TEE gateway that attests its miners' runtime and routing to upstream APIs, but trusts that the upstream serves the advertised model (github.com/taostat/gm-miner)
+
+Checked 2026-12-01 against each project's README. Closest overlap seen: "ProviderRank", a pitch (no repo or netuid found) to rank provider endpoints for the same model on latency, success and schema; no mention of substitution detection. Watch it.
 
 None of them audits **third-party** endpoints from the outside: OpenAI-compatible resellers, router providers, shadow APIs. Those are black boxes that won't cooperate. Litmus is the external auditor.
 
@@ -46,6 +48,7 @@ A calibrated probability, per endpoint per epoch, that the endpoint is not servi
 - **Roadmap to mainnet:** testnet demo → public leaderboard with real endpoints → design-partner pilots → mainnet registration.
 
 ## Judging map (Track 1)
+*Weights from the kickoff brief; not yet confirmed on the official HackQuest page (2026-12-01).*
 | Criterion | Weight | Where we earn it |
 |---|---|---|
 | Incentive mechanism design | 30% | docs/02. Decoy ground truth, log-loss skill over a baseline, pay proportional to score (not rank), hidden assignments per miner, committed schedules, secret per-epoch substitutes, an evader decoy that rewards stealthy auditing |

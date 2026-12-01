@@ -186,8 +186,12 @@ Python 3.12, FastAPI, httpx, llama-cpp-python (CPU), numpy, SQLite. Everything r
 verification; the trust API for real endpoints (`GET /trust`); Docker and local end-to-end
 runs; every testnet step checked with btcli dry runs against live testnet.
 
-**Outstanding:** the 72-hour testnet run and its comparison with the prediction; real
-third-party endpoints (needs an API key and a provider serving the claimed model); the demo video.
+**Outstanding:** the 72-hour testnet run and its comparison with the prediction; the demo video.
+
+**Roadmap, not this hackathon:** auditing real paid APIs. The plumbing exists, but no paid
+provider serves the small model our CPU decoys use (Hugging Face's provider registry lists none
+for Qwen2.5-0.5B-Instruct, checked 2026-12-01). Real audits need a claimed model that providers
+sell (about 7–9B and up) and GPU-hosted decoys.
 
 ## Limitations
 - Mixing a cheap model into only 10% of requests is near-undetectable at a CPU-sized budget.
@@ -201,8 +205,9 @@ third-party endpoints (needs an API key and a provider serving the claimed model
 ## What this is not
 - **Not an accusation engine.** Results on real endpoints are statistical statements ("inconsistent
   with the reference model"), never claims that a provider cheats.
-- **Not proof-of-inference for its own miners.** Subnets such as SN53, SN96, SN2 and SN28 verify
-  their own miners' work. Litmus audits third-party APIs from the outside.
+- **Not proof-of-inference for its own miners.** Subnets such as SN53 (engy), SN96 (Verathos) and
+  SN2 (Dani Labs) verify their own miners' work; SN28 (gm) attests its own gateway but trusts the
+  upstream model. Litmus audits third-party APIs from the outside.
 - **Not cryptocurrency mining.** Bittensor calls the participants "miners"; here they run a
   small AI model on CPU and send web requests. There is no proof-of-work.
 

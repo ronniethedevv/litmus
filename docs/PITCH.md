@@ -46,8 +46,10 @@ Live testnet: *NetUID and results pending (Phase 3)*.
    randomness exists and reveals it afterwards; any miner can recompute its own score. With
    drand timelock commitments (v11), the chain itself opens the secret.
 
-Existing inference-verification subnets (SN53 TOPLOC fingerprints, SN96 sumcheck proofs, SN2
-zkML, SN28 TEE routing) verify **their own miners**. Litmus audits **third-party** endpoints from
+Existing inference-verification subnets (SN53 engy's activation fingerprints, SN96 Verathos's
+hidden fp32 recompute, SN2 Dani Labs's zkML proofs) verify **their own miners**. SN28 gm attests
+its own gateway and its routing to upstream APIs, but trusts the upstream model. Litmus audits
+**third-party** endpoints from
 the outside.
 
 ## Who pays
@@ -72,7 +74,9 @@ buybacks, so the subnet doesn't depend on emissions alone.
    validators, mainnet registration.
 
 ## Roadmap
-Testnet demo (this hackathon) → public leaderboard with real endpoints → design-partner pilots
+Testnet demo (this hackathon, decoys only) → a claimed model that providers actually sell
+(about 7–9B and up; the 0.5B CPU model used here has no paid provider) with GPU-hosted decoys →
+public leaderboard with real endpoints → design-partner pilots
 → decoys behind varied, realistic front ends (so they look like real providers) → mainnet.
 
 ## Honest limits
