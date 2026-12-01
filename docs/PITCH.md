@@ -50,8 +50,8 @@ Live testnet: *NetUID and results pending (Phase 3)*.
    independent vantage points. A central audit company pays for staff and infrastructure whether
    or not its audits are any good; a subnet pays only for measured detection skill, at a price
    the market sets, and competition between miners pushes the cost of a good audit down. A
-   miner needs no GPU: the reference auditor runs on CPU in under 1 GB of RAM per process
-   (measured).
+   miner needs no GPU: the reference auditor runs on CPU, and its model scorer peaked at
+   0.95 GB of RAM (measured).
 
 Existing inference-verification subnets (SN53 engy's activation fingerprints, SN96 Verathos's
 hidden fp32 recompute, SN2 Dani Labs's zkML proofs) verify **their own miners**. SN28 gm attests

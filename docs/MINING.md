@@ -19,8 +19,9 @@ that's how you're scored. The mechanism is explained in [MECHANISM.md](MECHANISM
   an offline miner's score decays.
 
 ## Requirements
-- Linux x86-64, Python 3.12, about 4 vCPU, and about 1 GB of RAM per miner process (one
-  reference miner measured 0.95 GB peak with the model loaded).
+- Linux x86-64, Python 3.12, about 4 vCPU, and about 2 GB of RAM per miner. The reference
+  auditor's model scorer alone peaked at 0.95 GB (measured); the web service and Bittensor
+  client add to that.
 - A public IP and one open TCP port (the validator calls you).
 - About 1 GB of disk for the model, plus the reference cache.
 
