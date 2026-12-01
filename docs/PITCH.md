@@ -12,8 +12,8 @@ on part of the traffic saves the seller money and is invisible from outside.
 
 - 11 of 31 commercial Llama endpoints served output distributions different from the reference
   weights (Gao, Liang, Guestrin, *Model Equality Testing*, ICLR 2025, arXiv 2410.20247).
-- On MedQA, Gemini-2.5-flash scored 83.82% through the official API and about 37% through
-  shadow APIs reselling it† (Zhang et al., CISPA, arXiv 2603.01919).
+- On MedQA, accuracy fell "from 83.82% with the official API to approximately 37.00% across all
+  examined shadow APIs" (Zhang et al., CISPA, arXiv 2603.01919).
 - Software-only auditing of uncooperative providers is hard, and the strongest defenses need
   the provider's cooperation (Cai et al., arXiv 2504.04715). Litmus targets the providers that
   won't cooperate.
