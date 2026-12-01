@@ -66,7 +66,7 @@ earns 49.5%, a mediocre one 27.6%, an overconfident one 23.0%, and lazy or coin-
 | Timing only | −0.822 [−0.871, −0.773] | 0% |
 
 - **Sybils:** one operator running 3 hotkeys earns the same per hotkey as a solo miner
-  (difference +1.0 points [−1.9, +4.0], 15 seeds). Splitting work across hotkeys gains nothing.
+  (difference +1.0 points [−1.9, +3.9], 15 seeds). Splitting work across hotkeys gains nothing.
 - **Collusion:** two hotkeys pooling samples gain nothing (+0.004 [−0.039, +0.048] skill).
 - **Detectable auditing:** the naive repeater is served the honest model on 90% of its queries
   to evader decoys, so it misjudges them.

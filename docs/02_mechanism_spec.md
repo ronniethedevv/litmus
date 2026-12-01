@@ -142,7 +142,7 @@ Weights (single epoch, no EMA, w ∝ max(0, s)): A 49.5%, B 27.6%, C 23.0%, D 0%
 | 1 | shown (sim) | lazy: 0% weight in all 10 seeds (results/2026-11-30_sim_README.md) |
 | 2 | shown (sim + test) | random: 0% weight in all seeds; EMA ends negative (D3 test) |
 | 3 | shown (sim) | copier: 0% weight in all seeds |
-| 4 | shown (sim) | one operator's 3 hotkeys vs a solo miner, per-hotkey difference over 15 seeds: skill +0.016 [−0.009, +0.041], weight +1.0 points [−1.9, +4.0] (results/2026-11-30_sim_aggregate.json) |
+| 4 | shown (sim) | one operator's 3 hotkeys vs a solo miner, per-hotkey difference over 15 seeds: skill +0.016 [−0.009, +0.041], weight +1.0 points [−1.9, +3.9] (results/2026-11-30_sim_aggregate.json) |
 | 5 | partial | field-level leak test at chance including mock real endpoints (results/2026-11-30_leak_test.json); content and latency differences vs real GPU endpoints remain (§3 known limit) |
 | 6 | shown | leak test: every constant-by-design field has one value across variants; classifiers at chance |
 | 7 | shown (real model + sim) | D22: padded per-token latency within about 2% across decoy types, 1% overflow (results/2026-11-30_latency_pad.json); timing_only 0% weight; hybrid likelihood + timing below honest |
