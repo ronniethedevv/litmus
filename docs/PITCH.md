@@ -1,9 +1,8 @@
 # Litmus: pitch and go-to-market
 
-> **Draft (P5-T03).** Every number links to `results/` or a reference in docs/02 §10.
-> Before submission: (1) add the live testnet numbers; (2) confirm the figures marked † against
-> the primary paper text (arxiv.org was blocked from the build environment, so they were
-> checked through search results only).
+> **Draft (P5-T03).** Every number links to `results/`, the chain, or a reference in docs/02 §10.
+> Paper figures were checked against the papers' own text on 2026-12-01. Before submission: add
+> the live testnet and field-test numbers. Sections follow the official Track 1 criteria.
 
 ## The problem
 Pay-as-you-go AI is sold through layers of providers, routers and resellers, and the buyer can't
@@ -46,6 +45,13 @@ Live testnet: *NetUID and results pending (Phase 3)*.
 3. **The grader is checkable.** The validator commits to each epoch's secret on-chain before the
    randomness exists and reveals it afterwards; any miner can recompute its own score. With
    drand timelock commitments (v11), the chain itself opens the secret.
+4. **It's the cheaper way to audit continuously.** A single audit is cheap: Gao et al. ran each
+   for under $1. What costs money is doing it all the time, for every endpoint, from many
+   independent vantage points. A central audit company pays for staff and infrastructure whether
+   or not its audits are any good; a subnet pays only for measured detection skill, at a price
+   the market sets, and competition between miners pushes the cost of a good audit down. A
+   miner needs no GPU: the reference auditor runs on CPU in under 1 GB of RAM per process
+   (measured).
 
 Existing inference-verification subnets (SN53 engy's activation fingerprints, SN96 Verathos's
 hidden fp32 recompute, SN2 Dani Labs's zkML proofs) verify **their own miners**. SN28 gm attests
@@ -61,18 +67,50 @@ the outside.
 | Routers and aggregators | certify the providers they route to |
 | Agent platforms | pick providers by measured trust, not claims |
 
-**Revenue:** monitoring subscriptions and the audit API; provider certification (providers pay
-to be audited continuously and display a badge); later, pay-per-report over stablecoin rails.
-Prices will be set with design partners. **Sustainability:** revenue funds subnet alpha
-buybacks, so the subnet doesn't depend on emissions alone.
+**Monetization:** a subscription per monitored endpoint (continuous trust scores and alerts);
+metered access to the audit API; a certification fee per provider and model (continuous audits
+plus a public badge); later, pay-per-report over stablecoin rails. Prices will be set with design
+partners rather than guessed here.
+
+## Who pays the auditors, and why it lasts beyond emissions
+- **Today: emissions.** Bittensor mints new tokens every block, and each subnet receives a share
+  in its own token. Inside a subnet the default split is **41% miners, 41% validators and their
+  stakers, 18% owner** (read from the testnet chain's `subnet_emission_weights`, 2026-12-01).
+  Litmus routes the miners' 41% by measured skill: twice the skill, twice the share; guessers,
+  copiers and lazy miners get nothing.
+- **Validators' share pays for decoys.** Running decoys for large models needs GPUs. On mainnet
+  that cost is what the validators' emission share pays for, so the expensive part of auditing
+  is funded from day one.
+- **Beyond emissions: revenue buys back the token.** Customer revenue (above) is used to buy the
+  subnet's token on the market. That supports its price, so the miners' 41% is worth more, which
+  attracts better auditors and better audits for customers. Emissions bootstrap the network;
+  revenue is meant to sustain it.
+- **Keeping good miners.** Pay is linear in skill, so a better method earns proportionally more;
+  the entry cost is low (CPU only); and every epoch's leaderboard shows which methods work,
+  so miners can see exactly where they stand.
 
 ## Go-to-market
-1. **Wedge:** a free public leaderboard of providers serving popular open-weight models, with
-   statistical wording ("inconsistent with the reference at p < x"), never accusations.
-2. **Design partners:** 2–3 routers or labs piloting monitoring on the endpoints they use.
-3. **Certification:** providers opt in to continuous audits and a public badge.
-4. **Scale:** more claimed models (each needs only its public weights to build decoys), more
-   validators, mainnet registration.
+**Target customers,** in order of how quickly they feel the pain: API routers and aggregators,
+AI research labs, enterprises buying through resellers, then agent platforms (table above).
+
+**Acquisition channels:**
+1. **The free public leaderboard is the lead magnet.** Each statistically significant finding
+   ("endpoint X is inconsistent with the reference weights") is something buyers search for and
+   share. Wording stays statistical, never accusations.
+2. **Router integrations.** Routers choose between many interchangeable providers for the same
+   model; a trust score per provider is a feature they can show their own customers. Approach
+   2–3 routers as design partners first.
+3. **Research labs, through the research itself.** The problem is documented in academic papers
+   (Gao et al.; Zhang et al.); the open-source tooling and the published audit results reach
+   the same community.
+4. **Honest providers, through certification.** A provider that serves the real model gains from
+   proving it; the badge turns their marketing budget into inbound demand.
+5. **The Bittensor ecosystem.** Inference subnets and their users are natural early adopters of
+   an independent check on the models they serve and buy.
+
+**Roadmap to mainnet** (milestones below): testnet demo and field test (now) → a claimed model
+that providers sell, with GPU decoys → public leaderboard with real endpoints → 2–3 design
+partners → more claimed models and validators → mainnet registration.
 
 ## Roadmap
 Testnet demo (this hackathon: decoys, plus a sealed field test on two Hugging Face-hosted APIs,
