@@ -48,7 +48,7 @@ A calibrated probability, per endpoint per epoch, that the endpoint is not servi
 - **Roadmap to mainnet:** testnet demo → public leaderboard with real endpoints → design-partner pilots → mainnet registration.
 
 ## Judging map (Track 1)
-*Weights from the kickoff brief; not yet confirmed on the official HackQuest page (2026-12-01).*
+*Weights confirmed on the official HackQuest page (Prizes & Judging tab, screenshots from Ronnie, 2026-12-01). The official descriptions are in docs/06_submission_checklist.md.*
 | Criterion | Weight | Where we earn it |
 |---|---|---|
 | Incentive mechanism design | 30% | docs/02. Decoy ground truth, log-loss skill over a baseline, pay proportional to score (not rank), hidden assignments per miner, committed schedules, secret per-epoch substitutes, an evader decoy that rewards stealthy auditing |
