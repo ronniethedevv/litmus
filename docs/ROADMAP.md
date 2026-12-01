@@ -61,6 +61,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | P3-T03 | Register the validator and miners; publish the miner endpoints | Metagraph shows them all | scripts ready, live run pending |
 | P3-T04 | Run for at least **72 hours**. Export per-epoch scores, on-chain weights and incentive from the metagraph | results/testnet_* committed | todo |
 | P3-T05 | Consistency check: compare live testnet incentive ranking with the sim's prediction for the same miner mix | Short report: does the observed match the predicted? Explain any gaps | todo |
+| P3-T06 | Field test (D30): two Hugging Face-hosted real endpoints (genuine q8_0, swap q4_0) in the live run; truth sealed on chain before the run | `results/<date>_field_test.json` with the seal checked | scripts ready (docs/FIELD_TEST.md) |
 
 **Gate 3:** live run results plus consistency report. Approval.
 

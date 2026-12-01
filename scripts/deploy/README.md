@@ -96,6 +96,10 @@ python scripts/deploy/chain_setup.py all
 This registers 6 hotkeys, stakes 2 test TAO on the validator, publishes the 6 addresses and
 prints a table. Every row should have a uid and an address. Paste me the table.
 
+## 8b. Real APIs on Hugging Face (field test)
+Set up the two Hugging Face endpoints and seal the truth **before** starting the run:
+follow [docs/FIELD_TEST.md](../../docs/FIELD_TEST.md) steps 1–5 (about $5 in total).
+
 ## 9. Start everything
 ```bash
 bash scripts/deploy/services.sh install && bash scripts/deploy/services.sh start

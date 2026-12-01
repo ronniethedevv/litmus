@@ -43,6 +43,12 @@ install_units() {
   NETUID=$(cat "$L/netuid"); IP=$(cat "$L/public_ip")
   for i in 1 2 3 4; do need "$L/cache_miner$i.json" "run: bash scripts/deploy/services.sh caches (and wait)"; done
   printf 'NETUID=%s\nPUBLIC_IP=%s\n' "$NETUID" "$IP" > "$L/common.env"
+  if [ -f "$L/real_endpoints.json" ]; then  # D30 field test (scripts/deploy/field_test.py)
+    printf 'LITMUS_REAL_ENDPOINTS_PATH=%s\n' "$L/real_endpoints.json" >> "$L/common.env"
+    [ -f "$L/secrets.env" ] || { echo "missing $L/secrets.env with HF_TOKEN=..." >&2; exit 1; }
+    chmod 600 "$L/secrets.env"
+    echo "field test: real endpoints enabled ($(grep -c '"id"' "$L/real_endpoints.json") endpoints)"
+  fi
   for i in 1 2 3 4 5; do
     engine=llama; [ "$i" = 5 ] && engine=fake  # lazy never scores anything
     printf 'PORT=%s\nSTRATEGY=%s\nENGINE=%s\nCACHE=%s\n' \
@@ -58,6 +64,7 @@ Wants=network-online.target
 User=$USER
 WorkingDirectory=$REPO
 EnvironmentFile=$L/common.env
+EnvironmentFile=-$L/secrets.env
 Environment=BT_WALLET_PASSWORD_FILE=$L/coldkey.pw
 Environment=PYTHONUNBUFFERED=1
 ExecStart=$REPO/.venv/bin/python -m litmus.apps.validator --signer $W/validator --chain test --netuid \${NETUID} --port 8100 --public-url http://\${PUBLIC_IP}:8100 --engine llama --epochs 0 --set-weights --db $L/validator.sqlite

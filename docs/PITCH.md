@@ -74,7 +74,8 @@ buybacks, so the subnet doesn't depend on emissions alone.
    validators, mainnet registration.
 
 ## Roadmap
-Testnet demo (this hackathon, decoys only) → a claimed model that providers actually sell
+Testnet demo (this hackathon: decoys, plus a sealed field test on two Hugging Face-hosted APIs,
+one genuine and one a cheaper swap) → a claimed model that providers actually sell
 (about 7–9B and up; the 0.5B CPU model used here has no paid provider) with GPU-hosted decoys →
 public leaderboard with real endpoints → design-partner pilots
 → decoys behind varied, realistic front ends (so they look like real providers) → mainnet.

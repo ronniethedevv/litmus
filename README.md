@@ -188,10 +188,16 @@ runs; every testnet step checked with btcli dry runs against live testnet.
 
 **Outstanding:** the 72-hour testnet run and its comparison with the prediction; the demo video.
 
-**Roadmap, not this hackathon:** auditing real paid APIs. The plumbing exists, but no paid
-provider serves the small model our CPU decoys use (Hugging Face's provider registry lists none
-for Qwen2.5-0.5B-Instruct, checked 2026-12-01). Real audits need a claimed model that providers
-sell (about 7–9B and up) and GPU-hosted decoys.
+**Real APIs, during the live run:** two endpoints hosted on Hugging Face's infrastructure, one
+serving the genuine model and one a cheaper 4-bit swap, join the run as ordinary audited
+endpoints. Which is which is sealed on chain before the run and revealed after it, so the
+network's verdicts can be checked against a known answer ([`docs/FIELD_TEST.md`](docs/FIELD_TEST.md)).
+After the run, a pilot applies the same test to commercial providers of a larger model.
+
+**Mainnet roadmap:** continuous audits of the commercial market. No paid provider serves the
+small model our CPU decoys use (Hugging Face's provider registry lists none for
+Qwen2.5-0.5B-Instruct, checked 2026-12-01), so that needs a claimed model providers sell (about
+7–9B and up) and GPU-hosted decoys, paid for by the subnet's emissions.
 
 ## Limitations
 - Mixing a cheap model into only 10% of requests is near-undetectable at a CPU-sized budget.
