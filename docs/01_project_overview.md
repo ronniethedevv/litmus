@@ -7,7 +7,7 @@
 Pay-as-you-go AI is sold through layers of providers, routers and resellers. The buyer can't see which model actually answered. Cutting costs is tempting: serve a quantized model, swap in a smaller one, route a share of traffic to something cheaper, or behave honestly only when someone seems to be testing.
 
 Evidence (cite these exact sources; don't embellish):
-- **Model Equality Testing** (Gao, Liang, Guestrin, ICLR 2025, arXiv 2410.20247): **11 of 31** commercial Llama endpoints served output distributions different from Meta's reference weights.
+- **Model Equality Testing** (Gao, Liang, Guestrin, ICLR 2025, arXiv 2410.20247): **11 of 31** commercial Llama endpoints (four Llama models, nine providers, summer 2024) served output distributions different from Meta's reference weights; each audit cost under $1. Checked against the paper PDF (v2), 2026-12-01.
 - **Shadow API audits** (Zhang et al., CISPA, "Real Money, Fake Models", arXiv 2603.01919, March 2026): 17 shadow APIs, used in 187 academic papers, checked against the official APIs they claim to resell (verified via the paper's HTML text on huggingface.co/papers, 2026-12-01). On MedQA, Gemini-2.5-flash scored 83.82% through the official API and about 37% through shadow APIs.
 - **Boundary-probe audit** (arXiv 2605.29524): detects mixed-routing substitution at only 5–10% substituted traffic. **7 of 27** platform–model cells in a six-platform shadow-API audit were statistically inconsistent with their reference endpoints.
 - **Cai et al.** (arXiv 2504.04715, Berkeley): formalizes model-substitution auditing. Software detection is weak against adversaries; the authors point to TEEs as the most actionable defense for providers that cooperate.

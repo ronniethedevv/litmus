@@ -206,4 +206,4 @@ Compute-bound parameters were set by D13 (Option A) from measured CPU throughput
 - Witkowski et al., "Incentive-Compatible Forecasting Competitions", arXiv 2101.01816
 - Lambert et al., "Self-Financed Wagering Mechanisms for Forecasting", ACM EC 2008
 
-Verification status (2026-11-30): arxiv.org and dragos.com are blocked by this cloud environment's network policy, so 2603.01919, 2604.08407 and the Dragos post were confirmed by web search, not by reading the primary text. Figures quoted in docs/01 from 2604.08407 come from secondary coverage and must be checked against the paper before they go in the pitch.
+Verification status (updated 2026-12-01): 2410.20247 checked against the PDF (v2); 2603.01919 and 2504.04715 checked via their HTML text on huggingface.co/papers. Earlier status (2026-11-30): arxiv.org and dragos.com are blocked by this cloud environment's network policy, so 2603.01919, 2604.08407 and the Dragos post were confirmed by web search, not by reading the primary text. Figures quoted in docs/01 from 2604.08407 come from secondary coverage and must be checked against the paper before they go in the pitch.

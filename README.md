@@ -18,8 +18,9 @@
 Pay-as-you-go AI is sold through layers of providers, routers and resellers, and the buyer only
 ever sees the text that comes back. Serving a quantized model, a smaller model, or a cheaper one
 on part of the traffic saves the seller money and is invisible from outside. It's not
-hypothetical: **11 of 31** commercial Llama endpoints served output that differed from the
-reference weights ([Gao et al., ICLR 2025](https://arxiv.org/abs/2410.20247)).
+hypothetical: in summer 2024, **11 of 31** commercial Llama endpoints across nine providers
+served a different output distribution from Meta's reference weights
+([Gao et al., ICLR 2025](https://arxiv.org/abs/2410.20247)).
 
 Checking one endpoint once is a research project. Checking every endpoint, continuously, without
 the provider noticing it's being tested, needs many independent auditors and a fair way to pay

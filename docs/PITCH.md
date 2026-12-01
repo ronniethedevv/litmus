@@ -10,8 +10,9 @@ Pay-as-you-go AI is sold through layers of providers, routers and resellers, and
 see which model actually answered. Serving a quantized model, a smaller model, or a cheaper one
 on part of the traffic saves the seller money and is invisible from outside.
 
-- 11 of 31 commercial Llama endpoints served output distributions different from the reference
-  weights (Gao, Liang, Guestrin, *Model Equality Testing*, ICLR 2025, arXiv 2410.20247).
+- In summer 2024, 11 of 31 commercial Llama endpoints across nine providers served "different
+  distributions than reference weights released by Meta", with each audit costing under $1
+  (Gao, Liang, Guestrin, *Model Equality Testing*, ICLR 2025, arXiv 2410.20247).
 - On MedQA, accuracy fell "from 83.82% with the official API to approximately 37.00% across all
   examined shadow APIs" (Zhang et al., CISPA, arXiv 2603.01919).
 - Software-only auditing of uncooperative providers is hard, and the strongest defenses need
