@@ -14,9 +14,29 @@ on part of the traffic saves the seller money and is invisible from outside.
   (Gao, Liang, Guestrin, *Model Equality Testing*, ICLR 2025, arXiv 2410.20247).
 - On MedQA, accuracy fell "from 83.82% with the official API to approximately 37.00% across all
   examined shadow APIs" (Zhang et al., CISPA, arXiv 2603.01919).
+- It's still happening. In August 2026, Artificial Analysis launched an index measuring how much
+  of an open-weight model's accuracy each API endpoint preserves: "Providers trade off accuracy
+  to optimize for speed and cost. They quantize weights, write custom kernels and tune their
+  inference stacks, and sometimes they simply ship bugs." For one model, "the most restrictive
+  endpoints score half the reference or less" on a reasoning benchmark (Artificial Analysis,
+  Endpoint Accuracy Index, 2026-08-04).
 - Software-only auditing of uncooperative providers is hard, and the strongest defenses need
   the provider's cooperation (Cai et al., arXiv 2504.04715). Litmus targets the providers that
   won't cooperate.
+
+## The market
+- **Spend on model APIs is large and growing fast.** Enterprise model API spending "jump[ed] from
+  $3.5 billion to $8.4 billion" between November 2024 and mid-2025, from a survey of over 150
+  technical leaders (Menlo Ventures, 2025 Mid-Year LLM Market Update, 2025-07-31).
+- **Routers move enormous volume across interchangeable providers.** On one router alone, weekly
+  token volume went "from 0.5 trillion in the week of Jan 13, 2025 to 128.4 trillion in the week
+  of Sep 14, 2026. Roughly a 250x increase in 20 months" (OpenRouter, "The Token State of Play",
+  2026-09-22). Open-weight models, the ones any provider can host and quietly swap, held 27% of
+  OpenRouter spend at the start of September 2026 (same source).
+- **Who feels it first:** buyers who reach open-weight models through third-party providers and
+  routers, because they can't check what they're served. That is the market Litmus addresses
+  first; closed models served only by their own lab are out of scope until labs publish
+  reference weights or cooperate.
 
 ## The product
 A **trust score per endpoint**: a calibrated probability, refreshed every epoch, that an API
@@ -52,6 +72,14 @@ Live testnet: *NetUID and results pending (Phase 3)*.
    the market sets, and competition between miners pushes the cost of a good audit down. A
    miner needs no GPU: the reference auditor runs on CPU, and its model scorer peaked at
    0.95 GB of RAM (measured).
+
+**Versus centralized benchmarking.** Artificial Analysis now publishes per-endpoint accuracy
+for a few open-weight models (above). That validates the need, but it's one company running
+known benchmarks from one place on a schedule. Benchmark prompts and a single vantage point are
+exactly what a provider can learn to recognise and serve honestly; Litmus's evader decoys exist
+to punish auditors that can be recognised. Litmus tests whether the *output distribution*
+matches the reference, not just a benchmark score, with many independent auditors and ordinary-
+looking prompts, continuously.
 
 Existing inference-verification subnets (SN53 engy's activation fingerprints, SN96 Verathos's
 hidden fp32 recompute, SN2 Dani Labs's zkML proofs) verify **their own miners**. SN28 gm attests
