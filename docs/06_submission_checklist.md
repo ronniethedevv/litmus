@@ -10,6 +10,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Rosters lock at the deadlin
 - [ ] **Testnet deployment (Track 1 only):** live subnet on Bittensor testnet; **NetUID: ____**
 - [ ] **Short pitch:** brief deck or written summary covering go-to-market
 - [ ] **Pre-existing code disclosure** in the README and the form (expected: none; built during the hackathon)
+- [ ] **Last commit before submitting:** remove `CLAUDE.md`, `AGENTS.md` and `KICKOFF_PROMPT.md` from the repo (Ronnie's decision, 2026-12-01; keep copies outside the repo)
 
 ## Judging self-check (Track 1 weights)
 - [ ] Incentive design (30%): attack table (docs/02 §6) with sim evidence for each row

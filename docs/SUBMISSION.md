@@ -83,3 +83,4 @@ Live on testnet (NetUID ___).
 | Incentive design evidence | docs/02 §6.1 (16 rows), docs/MECHANISM.md |
 | 72 h live run + consistency report | pending; prediction committed |
 | Honesty pass | to run on the final text: numbers traced, SIMULATED labels, docs/01 "claims to avoid" |
+| Remove assistant files (Ronnie, 2026-12-01) | At submission, delete `CLAUDE.md`, `AGENTS.md` and `KICKOFF_PROMPT.md` from the repo (keep copies outside it). They stay in git history unless history is rewritten. Do this as the last commit, after the final honesty pass |
