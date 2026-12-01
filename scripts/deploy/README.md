@@ -40,8 +40,12 @@ What happens:
 Re-running is safe: existing keys are never overwritten.
 
 ## 4. Ask for test TAO
-Post the message the script printed in the Bittensor Discord (testnet help channel). It asks for
-10 test TAO to your **coldkey** address. This can take a day or more. Check the balance with:
+There is no testnet faucet (checked 2026-12-01: btcli has none, and the docs say the faucet
+only exists on local chains). Join the Bittensor Discord (discord.gg/bittensor) and post the
+message the script printed in the testnet TAO thread the official docs point to:
+https://discord.com/channels/799672011265015819/1107738550373454028/threads/1331693251589312553
+It asks for 10 test TAO to your **coldkey** address. Only ever share the address, never the
+mnemonic. This can take a day or more. Check the balance with:
 ```bash
 source .venv/bin/activate && btcli wallet balance -w litmus-owner -n test
 ```

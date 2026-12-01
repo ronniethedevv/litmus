@@ -77,7 +77,8 @@ COLD=$(python -c "import json,os;print(json.load(open(os.path.expanduser('~/.lit
 COST=$(btcli subnets create-cost -n test --json 2>/dev/null | python -c "import json,sys;print(json.load(sys.stdin)['tao'])" || echo "?")
 cat <<MSG
 
-== Funding (testnet TAO has no value; it comes from the Bittensor Discord, not a faucet)
+== Funding (testnet TAO has no value; there is no faucet: ask in the Bittensor Discord)
+Thread the docs point to: https://discord.com/channels/799672011265015819/1107738550373454028/threads/1331693251589312553
 Subnet creation costs τ$COST right now (it changes). Hotkey registration is small (about
 τ0.0005 each on netuid 1 when last checked), and the validator needs some stake for a permit.
 Ask for 10 test TAO to the COLDKEY address. Suggested message:
