@@ -95,3 +95,40 @@ def test_d23_secret_evader_params_in_committed_ranges_and_vary() -> None:
         seen_b.append(s.evader_burst_factor)
     assert seen_r == set(CFG.evader_repeat_r_choices)
     assert max(seen_w) - min(seen_w) > 600 and max(seen_b) - min(seen_b) > 1.0
+
+
+def test_real_endpoints_leave_decoys_unchanged_and_verify() -> None:
+    from litmus.config import LitmusConfig
+    from litmus.validator.assign import build_schedule
+    from litmus.validator.commit import EpochSecret, make_commitment, make_reveal
+    from litmus.validator.verify import verify_reveal
+
+    cfg = LitmusConfig(_env_file=None, other_family_enabled=False)
+    miners = [f"5M{i}" for i in range(7)]
+    secret = EpochSecret(seed=bytes(range(32)), salt=bytes(32))
+    kw = dict(
+        epoch=9,
+        seed=secret.seed,
+        randomness_block=12,
+        block_hash="0xh",
+        responsive_miners=miners,
+        cfg=cfg,
+    )
+    plain = build_schedule(**kw)
+    pool = ["prov-b", "prov-a", "prov-c", "prov-d"]
+    mixed = build_schedule(**kw, real_endpoint_ids=pool)
+    decoys = tuple(e for e in mixed.entries if not e.real_endpoint)
+    assert decoys == plain.entries  # §2.2 real endpoints use their own PRF stream
+    real = [e for e in mixed.entries if e.real_endpoint]
+    assert real and all(e.label is None and e.real_endpoint_id in pool for e in real)
+    for m in mixed.audited_miners:
+        n = sum(1 for e in real if e.miner_hotkey == m)
+        assert cfg.m_real_min <= n <= cfg.m_real_max
+    assert mixed.real_endpoint_ids == tuple(sorted(pool))
+    c = make_commitment(9, secret, 9, miners, cfg)
+    c = c.model_copy(update={"randomness_block": 12})
+    r = make_reveal(9, secret, mixed, miners)
+    assert verify_reveal(c, r, chain_block_hash="0xh", cfg=cfg).checks["derivation"]
+    swapped = mixed.model_copy(update={"real_endpoint_ids": ("prov-a",)})
+    bad = r.model_copy(update={"schedule": swapped})
+    assert not verify_reveal(c, bad, chain_block_hash="0xh", cfg=cfg).checks["derivation"]

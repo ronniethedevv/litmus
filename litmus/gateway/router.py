@@ -17,6 +17,7 @@ import json
 import os
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -41,6 +42,7 @@ class Upstream:
     key: str  # decoy farm token, or the real endpoint's base URL (…/v1)
     real_model: str | None = None  # model name to send to a real upstream
     api_key_env: str | None = None  # env var holding the real upstream's key
+    extra_body: dict[str, Any] | None = field(default=None, hash=False)  # e.g. provider pin
 
 
 @dataclass
@@ -115,7 +117,7 @@ class Gateway:
                 headers["Authorization"] = f"Bearer {os.environ.get(up.api_key_env, '')}"
             r = await self.real_client.post(
                 f"{up.key.rstrip('/')}/{path}",
-                json={**body, "model": up.real_model or body.get("model")},
+                json={**body, **(up.extra_body or {}), "model": up.real_model or body.get("model")},
                 headers=headers,
             )
         r.raise_for_status()
@@ -169,11 +171,29 @@ class EpochRecords(Protocol):
     def latest_epoch(self) -> int | None: ...
 
 
-def create_gateway_app(gw: Gateway, records: EpochRecords | None = None) -> FastAPI:
+def create_gateway_app(
+    gw: Gateway,
+    records: EpochRecords | None = None,
+    trust: Callable[[], dict[str, Any]] | None = None,
+) -> FastAPI:
     """``records`` (the validator's store) adds the public audit trail (Gate 2 M1): anyone can
     fetch an epoch's commitment and, once the epoch closes, its reveal and check them with
     scripts/verify_schedule.py. Handlers are async so the SQLite handle stays on one thread."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    if trust is not None:  # P4-T03 audit API (§7): public, read-only
+
+        @app.get("/trust")
+        async def trust_all() -> JSONResponse:
+            return JSONResponse(trust())
+
+        @app.get("/trust/{endpoint_id}")
+        async def trust_one(endpoint_id: str) -> JSONResponse:
+            t = trust()
+            hit = next((e for e in t["endpoints"] if e["endpoint_id"] == endpoint_id), None)
+            if hit is None:
+                return JSONResponse({"error": "unknown endpoint"}, status_code=404)
+            return JSONResponse({**{k: v for k, v in t.items() if k != "endpoints"}, **hit})
 
     if records is not None:
 

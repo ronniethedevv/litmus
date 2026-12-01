@@ -42,12 +42,15 @@ class SubtensorChain:
             raise RuntimeError("subnet tempo is 0: no epochs")
         return int(nxt)
 
-    def miners(self) -> list[MinerInfo]:
+    def _metagraph(self) -> Any:
         async def fetch() -> Any:
             async with bt.Subtensor(self.network) as ac:
                 return await bt.metagraph.fetch(ac, self.netuid, commitments=False)
 
-        mg = asyncio.run(fetch()) if not _in_loop() else _run_in_thread(fetch)
+        return asyncio.run(fetch()) if not _in_loop() else _run_in_thread(fetch)
+
+    def miners(self) -> list[MinerInfo]:
+        mg = self._metagraph()
         out = []
         for n in mg.neurons:
             ep = f"http://{n.axon}" if n.axon else None
@@ -56,6 +59,11 @@ class SubtensorChain:
 
     def validator_permits(self) -> set[str]:
         return {n.hotkey for n in self.c.read("neurons", netuid=self.netuid) if n.validator_permit}
+
+    def owner_hotkey(self) -> str | None:
+        """D26: the subnet owner's hotkey (the typed metagraph's ``owner_hotkey``)."""
+        hk = getattr(self._metagraph(), "owner_hotkey", None)
+        return str(hk) if hk else None
 
     def finalized_block(self) -> int:
         return int(self.c.finalized_block)
@@ -87,6 +95,49 @@ class SubtensorChain:
         if block is None:
             raise RuntimeError("can't determine the commitment's inclusion block")
         return int(block)
+
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int:
+        """D28: the epoch secret as a drand-timelocked channel commitment (channel + 1). The
+        chain decrypts it by itself at the drand round for ``reveal_at_unix``, so the reveal
+        can't be withheld. Signed by the coldkey, like the plain commitment."""
+        if self.wallet is None:
+            raise RuntimeError("publishing a commitment needs a wallet")
+        from bittensor import timelock
+
+        intent = bt.SetChannelCommitment(
+            netuid=self.netuid,
+            mechid=self.mechid,
+            channel=self.channel + 1,
+            data=data,
+            reveal_round=timelock.round_at(reveal_at_unix),
+        )
+        res = self.c.execute(intent, self.wallet)
+        if not getattr(res, "success", False):
+            raise RuntimeError(f"timelocked commitment failed: {getattr(res, 'message', res)}")
+        got = self.c.read(
+            "channel_commitment",
+            netuid=self.netuid,
+            mechid=self.mechid,
+            channel=self.channel + 1,
+            hotkey_ss58=self.wallet.hotkey.ss58_address,
+        )
+        if got is None:
+            raise RuntimeError("timelocked commitment not found on chain after inclusion")
+        ext = getattr(res, "extrinsic_id", None)
+        if ext:
+            return int(str(ext).split("-")[0])
+        return int(got.block)
+
+    def revealed_secrets(self, hotkey_ss58: str) -> list[str]:
+        """Payloads the chain has already opened for this validator (newest last)."""
+        got = self.c.read(
+            "channel_commitment",
+            netuid=self.netuid,
+            mechid=self.mechid,
+            channel=self.channel + 1,
+            hotkey_ss58=hotkey_ss58,
+        )
+        return [str(r["data"]) for r in (getattr(got, "revealed", None) or [])]
 
     def set_weights(self, weights: dict[str, float]) -> None:
         if self.wallet is None:

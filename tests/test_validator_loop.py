@@ -38,7 +38,7 @@ from litmus.miner.server import MinerService, create_miner_app  # noqa: E402
 from litmus.protocol import AuditTask  # noqa: E402
 from litmus.validator.loop import EpochRunner, MinerInfo  # noqa: E402
 from litmus.validator.store import Store  # noqa: E402
-from litmus.validator.verify import receipt_ok, verify_reveal  # noqa: E402
+from litmus.validator.verify import receipt_ok, timelocked_secret_ok, verify_reveal  # noqa: E402
 
 CFG = LitmusConfig(_env_file=None, other_family_enabled=False, k_decoys=4)
 KP = bt.sp_core.Keypair
@@ -75,6 +75,7 @@ class FakeChain:
         self.online = {BOB.ss58_address, CHARLIE.ss58_address}
         self.weights: list[dict[str, float]] = []
         self.inclusion: dict[int, int] = {}
+        self.timelocked: list[tuple[int, str, float]] = []
 
     def block(self) -> int:
         return 4990 + int((self.clock.t - 2_000_000.0) / 12)
@@ -101,8 +102,42 @@ class FakeChain:
         self.inclusion[len(self.inclusion)] = b
         return b
 
+    def owner_hotkey(self) -> str | None:
+        return ALICE.ss58_address  # the subnet owner (D26)
+
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int:
+        b = self.block()
+        self.timelocked.append((b, data, reveal_at_unix))
+        return b
+
     def set_weights(self, weights: dict[str, float]) -> None:
         self.weights.append(weights)
+
+
+def _real_upstream(request: httpx.Request) -> httpx.Response:
+    """A stand-in third-party API (§2.2 real endpoint)."""
+    import json as _json
+
+    body = _json.loads(request.content)
+    assert body["model"] == "provider-model" and body["top_p"] == 1.0  # gateway rewrite applied
+    text = "a reply from a real provider " + str(body["seed"] % 97)
+    return httpx.Response(
+        200,
+        json={
+            "id": "x",
+            "object": "chat.completion",
+            "created": 1,
+            "model": "provider-model",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": text},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 7, "total_tokens": 12},
+        },
+    )
 
 
 def build(clock: Clock):
@@ -126,7 +161,12 @@ def build(clock: Clock):
         routes, tasks = {}, {}
         for e in sched.entries:
             pub = mint_token()
-            routes[pub] = Route(e.miner_hotkey, Upstream("decoy", e.token), CFG.budget_b)
+            up = (
+                Upstream("real", "https://real.example/v1", "provider-model")
+                if e.real_endpoint
+                else Upstream("decoy", e.token)
+            )
+            routes[pub] = Route(e.miner_hotkey, up, CFG.budget_b)
             tasks.setdefault(e.miner_hotkey, []).append(
                 AuditTask(
                     token=e.token,
@@ -147,7 +187,7 @@ def build(clock: Clock):
             decoy_client=httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=create_decoy_app(farm)), base_url="http://farm"
             ),
-            real_client=httpx.AsyncClient(),
+            real_client=httpx.AsyncClient(transport=httpx.MockTransport(_real_upstream)),
         )
         gw.load_epoch(routes)
         holder["gw"] = create_gateway_app(gw)
@@ -209,7 +249,11 @@ def build(clock: Clock):
     return load_epoch, apps
 
 
-async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize(("timelock", "real"), [(False, False), (True, True)])
+async def test_dry_run_epoch_end_to_end(
+    capsys: pytest.CaptureFixture[str], timelock: bool, real: bool
+) -> None:
+    cfg = CFG.model_copy(update={"timelock_secret": timelock, "m_real_min": 1 if real else 0})
     clock = Clock()
     chain = FakeChain(clock)
     load_epoch, apps = build(clock)
@@ -227,11 +271,12 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
     transport = SignedMinerTransport(signer(ALICE), ALICE.ss58_address, client_factory)
     store = Store()
     runner = EpochRunner(
-        CFG,
+        cfg,
         chain,
         transport,
         load_epoch,
         store,
+        real_endpoint_ids=["prov-a", "prov-b"] if real else (),
         dry_run=True,
         poll_s=60.0,
         block_wait_s=6.0,
@@ -244,6 +289,39 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
     assert set(res.schedule.audited_miners) == {BOB.ss58_address, CHARLIE.ss58_address}
     assert DAVE.ss58_address not in res.weights  # no endpoint -> not responsive, no weight
     assert abs(sum(res.weights.values()) - 1.0) < 1e-9
+    if all(v <= 0 for v in res.scores.values()):  # D26: nobody positive -> all to the owner
+        assert res.weights == {ALICE.ss58_address: 1.0}
+    else:
+        assert ALICE.ss58_address not in res.weights
+    c1 = store.commitment(res.epoch)
+    assert c1 is not None
+    if timelock:  # D28: sealed secret on chain before the randomness block, opens after deadline
+        assert len(chain.timelocked) == 1
+        tl_block, payload, reveal_at = chain.timelocked[0]
+        assert tl_block < c1.randomness_block
+        assert reveal_at >= clock.t - 1  # opens only after the audit is over (+ margin)
+        assert timelocked_secret_ok(c1, payload)
+        assert not timelocked_secret_ok(c1, payload.replace('"epoch":1', '"epoch":2'))
+        assert not timelocked_secret_ok(c1, "not json")
+    else:
+        assert chain.timelocked == []
+    real_entries = [e for e in res.schedule.entries if e.real_endpoint]
+    if real:  # §2.2: real endpoints audited through the same gateway, stored, never scored
+        assert real_entries, "with m_real_min=1 every audited miner gets a real endpoint"
+        rows = store.real_verdicts(0)
+        assert {(r[1], r[2]) for r in rows} == {
+            (e.real_endpoint_id, e.miner_hotkey) for e in real_entries
+        }
+        assert all(0.0 <= r[3] <= 1.0 and r[4] > 0 for r in rows)
+        from litmus.report.trust import trust_scores
+
+        t = trust_scores(store, cfg)
+        assert {x["endpoint_id"] for x in t["endpoints"]} <= {"prov-a", "prov-b"}
+    else:
+        assert not real_entries and store.real_verdicts(0) == []
+    hist = {hk: (sk, ema) for e, hk, sk, ema, _ in store.epoch_scores() if e == res.epoch}
+    for hk, s in res.skills.items():  # per-epoch history for the run export (P3-T04)
+        assert hist[hk] == (s, res.scores[hk])
     c = store.commitment(1)
     r = store.reveal(1)
     assert c is not None and r is not None
@@ -251,7 +329,7 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
         c,
         r,
         chain_block_hash=chain.block_hash(c.randomness_block),
-        cfg=CFG,
+        cfg=cfg,
         commit_inclusion_block=chain.inclusion[0],
     )
     assert rep.ok, rep.checks
@@ -262,7 +340,7 @@ async def test_dry_run_epoch_end_to_end(capsys: pytest.CaptureFixture[str]) -> N
     from litmus.scoring import baseline_log_loss
 
     for hk in res.schedule.audited_miners:
-        labels = [int(e.label or 0) for e in res.schedule.entries_for(hk)]
+        labels = [int(e.label or 0) for e in res.schedule.entries_for(hk) if not e.real_endpoint]
         all_missing = baseline_log_loss(labels, CFG.clip_lo, CFG.clip_hi) - math.log(2)
         assert abs(res.skills[hk] - all_missing) > 1e-6, hk
     # epoch 2: Charlie goes offline -> decays, no weight

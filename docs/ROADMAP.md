@@ -56,11 +56,12 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 3: Testnet (Dec 17–27)
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P3-T01 | Deploy scripts for the VPS: install, fetch models, create testnet wallets (owner, validator, 5 miners), print the funding instructions | Ronnie can follow `scripts/deploy/README.md` from a phone over SSH | todo |
-| P3-T02 | Register the subnet on testnet; record the **NetUID**; activate emissions if v11 needs a start call; set hyperparameters (tempo awareness, weights rate limit, commit-reveal if available) | NetUID in PROGRESS.md and README | todo |
-| P3-T03 | Register the validator and miners; publish the miner endpoints | Metagraph shows them all | todo |
+| P3-T01 | Deploy scripts for the VPS: install, fetch models, create testnet wallets (owner, validator, 5 miners), print the funding instructions | Ronnie can follow `scripts/deploy/README.md` from a phone over SSH | done |
+| P3-T02 | Register the subnet on testnet; record the **NetUID**; activate emissions if v11 needs a start call; set hyperparameters (tempo awareness, weights rate limit, commit-reveal if available) | NetUID in PROGRESS.md and README | scripts ready, live run pending |
+| P3-T03 | Register the validator and miners; publish the miner endpoints | Metagraph shows them all | scripts ready, live run pending |
 | P3-T04 | Run for at least **72 hours**. Export per-epoch scores, on-chain weights and incentive from the metagraph | results/testnet_* committed | todo |
 | P3-T05 | Consistency check: compare live testnet incentive ranking with the sim's prediction for the same miner mix | Short report: does the observed match the predicted? Explain any gaps | todo |
+| P3-T06 | Field test (D30): two Hugging Face-hosted real endpoints (genuine q8_0, swap q4_0) in the live run; truth sealed on chain before the run | `results/<date>_field_test.json` with the seal checked | scripts ready (docs/FIELD_TEST.md) |
 
 **Gate 3:** live run results plus consistency report. Approval.
 
@@ -69,10 +70,10 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 4: Product layer and polish (Dec 27–Jan 4)
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P4-T01 | Leaderboard page: miner skill over time, attack demos, decoy commit/reveal log; real-endpoint trust table if available | Static HTML builds from the store | todo |
-| P4-T02 | Optional real endpoints: 2–3 OpenRouter open-weight model providers for the claimed model family (needs Ronnie's key and a small budget); unscored | Trust scores shown with statistical wording | todo |
-| P4-T03 | Audit API stub: `GET /trust/{endpoint_id}` | Documented in README | todo |
-| P4-T04 | Mechanism write-up: `docs/MECHANISM.md` for judges, a shorter judge-facing version of docs/02 with the sim plots | Done | todo |
+| P4-T01 | Leaderboard page: miner skill over time, attack demos, decoy commit/reveal log; real-endpoint trust table if available | Static HTML builds from the store | done (private; real-endpoint table waits for P4-T02) |
+| P4-T02 | Optional real endpoints: 2–3 OpenRouter open-weight model providers for the claimed model family (needs Ronnie's key and a small budget); unscored | Trust scores shown with statistical wording | plumbing done; real-API **pilot** after the live run (D29): needs an OpenRouter key and a 7–8B model sold by 2+ providers |
+| P4-T03 | Audit API stub: `GET /trust/{endpoint_id}` | Documented in README | done (GET /trust, /trust/{id}) |
+| P4-T04 | Mechanism write-up: `docs/MECHANISM.md` for judges, a shorter judge-facing version of docs/02 with the sim plots | Done | draft (live numbers pending) |
 | P4-T05 | Stretch, only if ahead: second mechanism (Bittensor supports multiple mechanisms per subnet). Canary-leak detection, or tool-call tampering detection with decoys that leak or tamper | Only after everything above is done | todo |
 
 ---
@@ -80,9 +81,9 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 ## Phase 5: Submission (Jan 4–10)
 | ID | Task | Acceptance | Status |
 |---|---|---|---|
-| P5-T01 | README: problem, how it works, quickstart, testnet NetUID, results, limitations, pre-existing-code disclosure (none expected) | Done | todo |
-| P5-T02 | Demo video script (3–5 min): problem → decoy mechanism → live testnet → gamers earn zero → leaderboard → GTM | Script in docs/ | todo |
-| P5-T03 | Pitch / GTM summary (docs/PITCH.md, plus slides if time) | Every number links to results/ or a reference | todo |
-| P5-T04 | Final checklist run (docs/06) and the HackQuest form text | All boxes ticked | todo |
+| P5-T01 | README: problem, how it works, quickstart, testnet NetUID, results, limitations, pre-existing-code disclosure (none expected) | Done | draft (live numbers pending) |
+| P5-T02 | Demo video script (3–5 min): problem → decoy mechanism → live testnet → gamers earn zero → leaderboard → GTM | Script in docs/ | draft (live numbers pending) |
+| P5-T03 | Pitch / GTM summary (docs/PITCH.md, plus slides if time) | Every number links to results/ or a reference | draft (live numbers pending) |
+| P5-T04 | Final checklist run (docs/06) and the HackQuest form text | All boxes ticked | draft (docs/SUBMISSION.md) |
 
 **Buffer: Jan 10–12.**

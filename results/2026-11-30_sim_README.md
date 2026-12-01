@@ -46,7 +46,7 @@ operator's mean minus the solo miner, per seed):
 - skill: operator +0.241 [+0.230, +0.252], solo +0.225 [+0.200, +0.250]; difference
   +0.016 [-0.009, +0.041]
 - weight share: operator +19.3% [18.6, 20.0], solo +18.3% [15.7, 20.9]; difference
-  +1.0 points [-1.9, +4.0]
+  +1.0 points [-1.9, +3.9]
 
 No significant per-hotkey advantage: splitting one auditor over three hotkeys earns three times
 one auditor's share, not more. (An earlier 5-seed ratio-of-totals statistic swung between 2.8x and

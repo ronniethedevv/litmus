@@ -1,60 +1,59 @@
-# docker compose smoke run, 2026-11-30, commit 75be158 + uncommitted Gate 2 M4/minor fixes.
+# docker compose smoke run, 2026-11-30, after D26 (owner fallback) and D27 (signed /health).
 # Stub chain, dev keys, FAKE engine (synthetic scores): checks plumbing only; skills here say nothing about detection power.
- Network litmus_default Creating 
  Volume litmus_validator-data Creating 
+ Network litmus_default Creating 
  Volume litmus_validator-data Created 
  Network litmus_default Created 
- Container litmus-naive-1 Creating 
+ Container litmus-honest_a-1 Creating 
  Container litmus-lazy-1 Creating 
  Container litmus-honest_c-1 Creating 
- Container litmus-honest_a-1 Creating 
+ Container litmus-naive-1 Creating 
  Container litmus-honest_b-1 Creating 
  Container litmus-honest_a-1 Created 
- Container litmus-honest_c-1 Created 
  Container litmus-naive-1 Created 
- Container litmus-honest_b-1 Created 
  Container litmus-lazy-1 Created 
+ Container litmus-honest_c-1 Created 
+ Container litmus-honest_b-1 Created 
  Container litmus-validator-1 Creating 
  Container litmus-validator-1 Created 
 Attaching to honest_a-1, honest_b-1, honest_c-1, lazy-1, naive-1, validator-1
  Container litmus-honest_c-1 Starting 
  Container litmus-honest_b-1 Starting 
+ Container litmus-lazy-1 Starting 
  Container litmus-naive-1 Starting 
  Container litmus-honest_a-1 Starting 
- Container litmus-lazy-1 Starting 
  Container litmus-honest_c-1 Started 
  Container litmus-honest_b-1 Started 
+ Container litmus-lazy-1 Started 
  Container litmus-naive-1 Started 
  Container litmus-honest_a-1 Started 
- Container litmus-lazy-1 Started 
  Container litmus-validator-1 Starting 
  Container litmus-validator-1 Started 
+lazy-1  | miner 5EcATLsBFr5to66vawuDyifCCb2oUfYWSmcQiGoe41pXUgfb (lazy, fake) on 0.0.0.0:8091
 honest_b-1  | miner 5F6U4mNHTYdpRkgDsAkauGLkB2RMb6wZXihrU7mF7KkVTWCj (honest, fake) on 0.0.0.0:8091
-naive-1     | miner 5GNPjBjuEzHTG4MXoPSX58sq5x1nA9MmF3nESkJ8JhXBc83P (naive_repeat, fake) on 0.0.0.0:8091
-honest_a-1  | miner 5CaVk6AFdzGKm7BkArgw6XYsm1AYmfjQaSGeKfQbSFTh5EQV (honest, fake) on 0.0.0.0:8091
-honest_c-1  | miner 5HjQ1qRjW8p4P4bRqBfMbr1bA8aEPtxPygRmeraxJjnAQsgC (honest, fake) on 0.0.0.0:8091
-lazy-1      | miner 5EcATLsBFr5to66vawuDyifCCb2oUfYWSmcQiGoe41pXUgfb (lazy, fake) on 0.0.0.0:8091
 validator-1  | validator 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY: gateway on 0.0.0.0:8100 (http://validator:8100)
-validator-1  | STUB CHAIN: commitment at block 2: {"epoch":4,"h_seed":"768c56ad1b8f81ac3d4eab6680182373938be17b5401a2ce56a9d89bc1c5e57d","randomne...
-validator-1  | DRY RUN: would set weights {"5CaVk6AFdzGKm7BkArgw6XYsm1AYmfjQaSGeKfQbSFTh5EQV": 0.0, "5EcATLsBFr5to66vawuDyifCCb2oUfYWSmcQiGoe41pXUgfb": 0.0, "5F6U4mNHTYdpRkgDsAkauGLkB2RMb6wZXihrU7mF7KkVTWCj": 0.0, "5GNPjBjuEzHTG4MXoPSX58sq5x1nA9MmF3nESkJ8JhXBc83P": 0.0, "5HjQ1qRjW8p4P4bRqBfMbr1bA8aEPtxPygRmeraxJjnAQsgC": 1.0}
-validator-1  | epoch 4 done: audited 5, skills 5CaVk6AF=-0.480, 5EcATLsB=-0.896, 5F6U4mNH=-0.247, 5GNPjBju=-0.193, 5HjQ1qRj=+0.033
+naive-1      | miner 5GNPjBjuEzHTG4MXoPSX58sq5x1nA9MmF3nESkJ8JhXBc83P (naive_repeat, fake) on 0.0.0.0:8091
+honest_c-1   | miner 5HjQ1qRjW8p4P4bRqBfMbr1bA8aEPtxPygRmeraxJjnAQsgC (honest, fake) on 0.0.0.0:8091
+honest_a-1   | miner 5CaVk6AFdzGKm7BkArgw6XYsm1AYmfjQaSGeKfQbSFTh5EQV (honest, fake) on 0.0.0.0:8091
+validator-1  | STUB CHAIN: commitment at block 2: {"epoch":4,"h_seed":"0c5990dca6b353b050bb960181da31783e602a9cc2658b607ad5c9726e000196","randomne...
+validator-1  | DRY RUN: would set weights {"5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY": 1.0}
+validator-1  | epoch 4 done: audited 5, skills 5CaVk6AF=-0.523, 5EcATLsB=-0.491, 5F6U4mNH=-0.343, 5GNPjBju=-0.241, 5HjQ1qRj=-0.509
 validator-1 exited with code 0
  Compose Stopping Aborting on container exit...
  Container litmus-validator-1 Stopping 
  Container litmus-validator-1 Stopped 
- Container litmus-honest_c-1 Stopping 
  Container litmus-lazy-1 Stopping 
- Container litmus-honest_a-1 Stopping 
  Container litmus-honest_b-1 Stopping 
  Container litmus-naive-1 Stopping 
- Container litmus-lazy-1 Stopped 
-lazy-1 exited with code 0
- Container litmus-honest_c-1 Stopped 
-honest_c-1 exited with code 0
- Container litmus-naive-1 Stopped 
-naive-1 exited with code 0
+ Container litmus-honest_a-1 Stopping 
+ Container litmus-honest_c-1 Stopping 
  Container litmus-honest_b-1 Stopped 
 honest_b-1 exited with code 0
+ Container litmus-lazy-1 Stopped 
+lazy-1 exited with code 0
  Container litmus-honest_a-1 Stopped 
 honest_a-1 exited with code 0
-EXIT 0
+ Container litmus-naive-1 Stopped 
+naive-1 exited with code 0
+ Container litmus-honest_c-1 Stopped 
+honest_c-1 exited with code 0

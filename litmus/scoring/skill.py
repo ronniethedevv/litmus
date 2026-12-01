@@ -90,18 +90,18 @@ def update_scores(
     return out
 
 
-def weights(scores: Mapping[str, float], responsive: Collection[str]) -> dict[str, float]:
+def weights(
+    scores: Mapping[str, float], responsive: Collection[str], owner: str | None = None
+) -> dict[str, float]:
     """§5.2 / D3 / D21: w_i = max(0, S_i) / sum_j max(0, S_j) over responsive miners only.
 
-    If no responsive miner has positive S, fall back to uniform weights over responsive
-    miners (§5.2; v11 has no per-validator burn). With no responsive miners, return {}.
+    D26: if no responsive miner has positive S (cold start, or every miner is gaming), all
+    weight goes to the subnet owner's hotkey, so placeholder miners earn nothing. With no
+    owner given (simulation), return {} (nobody is paid).
     """
     live_set = set(responsive)
     pos = {hk: max(0.0, s) for hk, s in scores.items() if hk in live_set}
     total = sum(pos.values())
     if total > 0.0:
         return {hk: v / total for hk, v in pos.items()}
-    live = sorted(set(responsive))
-    if not live:
-        return {}
-    return {hk: 1.0 / len(live) for hk in live}
+    return {owner: 1.0} if owner else {}

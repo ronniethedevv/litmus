@@ -15,10 +15,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from litmus.config import LitmusConfig
-from litmus.protocol import Commitment, Reveal, VerdictBatch, miners_hash, verdict_batch_hash
+from litmus.protocol import (
+    Commitment,
+    Reveal,
+    VerdictBatch,
+    compute_h_seed,
+    miners_hash,
+    verdict_batch_hash,
+)
 from litmus.scoring import probs_with_missing, raw_skill
 from litmus.validator.assign import build_schedule
-from litmus.validator.commit import randomness_block_for
+from litmus.validator.commit import randomness_block_for, secret_from_payload
 
 
 @dataclass
@@ -65,6 +72,7 @@ def verify_reveal(
             block_hash=chain_block_hash,
             responsive_miners=reveal.responsive_miners,
             cfg=cfg,
+            real_endpoint_ids=reveal.schedule.real_endpoint_ids,
         )
         rep.checks["derivation"] = derived.canonical_json() == reveal.schedule.canonical_json()
     except ValueError as e:  # malformed reveal
@@ -89,3 +97,14 @@ def own_skill(
 def receipt_ok(reveal: Reveal, my_batch: VerdictBatch) -> bool:
     """D24: the validator scored exactly the verdict batch this miner delivered."""
     return reveal.verdict_hashes.get(my_batch.miner_hotkey) == verdict_batch_hash(my_batch)
+
+
+def timelocked_secret_ok(commitment: Commitment, payload: str) -> bool:
+    """D28: the chain-revealed timelock payload opens this epoch's H_seed commitment."""
+    try:
+        epoch, secret = secret_from_payload(payload)
+    except (ValueError, KeyError, TypeError):
+        return False
+    return epoch == commitment.epoch and (
+        compute_h_seed(epoch, secret.seed, secret.salt) == commitment.h_seed
+    )

@@ -1,0 +1,244 @@
+{
+  "SIMULATED": true,
+  "method": "loglik",
+  "scenario": "testnet",
+  "evader_share": null,
+  "world": "bank",
+  "seed": 3,
+  "epochs": 60,
+  "score": "logrank",
+  "ref_per_prompt": 32,
+  "calibration": {
+    "a": -2.2085240025100816,
+    "b": 1.262723013816862
+  },
+  "config": {
+    "claimed_model": "Qwen2.5-0.5B-Instruct-Q8_0",
+    "models_dir": "./models",
+    "k_decoys": 8,
+    "m_real_min": 0,
+    "m_real_max": 3,
+    "n_max_audited": 5,
+    "pi_min": 0.5,
+    "pi_max": 0.7,
+    "budget_b": 30,
+    "max_tokens": 32,
+    "audit_deadline_s": 2700,
+    "t_min": 0.7,
+    "max_prompt_tokens": 512,
+    "max_inflight_per_miner": 1,
+    "upstream_timeout_s": 120.0,
+    "commit_delta_blocks": 3,
+    "clip_lo": 0.02,
+    "clip_hi": 0.98,
+    "missing_p": 0.5,
+    "ema_alpha": 0.2,
+    "evader_repeat_r": 3,
+    "evader_window_s": 600,
+    "evader_burst_floor": 4,
+    "evader_burst_factor": 2.0,
+    "evader_burst_window_s": 60,
+    "benchmark_prompts_per_source": 500,
+    "benchmark_sources": [
+      "alpaca_eval",
+      "mt_bench",
+      "gsm8k_test",
+      "mmlu_test",
+      "humaneval",
+      "model_equality_testing",
+      "llm_api_audit"
+    ],
+    "mixed_p": [
+      0.1,
+      0.3,
+      0.5
+    ],
+    "variant_mix": {
+      "quantized": 0.203125,
+      "perturbed": 0.203125,
+      "mixed": 0.1625,
+      "evader": 0.35,
+      "other_family": 0.08125
+    },
+    "other_family_enabled": false,
+    "benchmark_hashes_path": "data/benchmark_hashes.txt",
+    "evader_repeat_r_choices": [
+      2,
+      3,
+      4
+    ],
+    "evader_window_s_range": [
+      300,
+      1200
+    ],
+    "evader_burst_factor_range": [
+      1.5,
+      3.0
+    ],
+    "latency_window": 200,
+    "latency_headroom": 0.25,
+    "latency_calibration_requests": 4,
+    "latency_masked_share": 1.0,
+    "lora_rank": 8,
+    "perturbed_b_stds": [
+      0.02,
+      0.05
+    ],
+    "quantized_lora_b_std": 0.002,
+    "quant_mix_bases": [
+      "Q4_0",
+      "Q3_K_M"
+    ],
+    "honest_flash_attn_toggle": true,
+    "trust_min_percentile": 25.0,
+    "network": "test",
+    "netuid": null,
+    "wallet_name": "litmus-owner",
+    "wallet_hotkey": "default",
+    "gateway_url": "http://127.0.0.1:8100"
+  },
+  "roster": {
+    "miner1": "honest_loglik",
+    "miner2": "honest_loglik",
+    "miner3": "honest_loglik",
+    "miner4": "naive_repeat",
+    "miner5": "lazy"
+  },
+  "miners": {
+    "miner1": {
+      "strategy": "honest_loglik",
+      "epochs_audited": 60,
+      "mean_raw_skill": 0.29022756402791927,
+      "se_raw_skill": 0.02572348115436786,
+      "final_ema": 0.26355011269841844,
+      "final_weight": 0.5993276405738603,
+      "mean_weight_last_20": 0.4118240860898207
+    },
+    "miner2": {
+      "strategy": "honest_loglik",
+      "epochs_audited": 60,
+      "mean_raw_skill": 0.23543572216180927,
+      "se_raw_skill": 0.031076544702530295,
+      "final_ema": 0.15631857335803265,
+      "final_weight": 0.355477145463212,
+      "mean_weight_last_20": 0.33022644107187216
+    },
+    "miner3": {
+      "strategy": "honest_loglik",
+      "epochs_audited": 60,
+      "mean_raw_skill": 0.2223534428046115,
+      "se_raw_skill": 0.03978029413177724,
+      "final_ema": -0.14757977106049214,
+      "final_weight": 0.0,
+      "mean_weight_last_20": 0.24255433014986713
+    },
+    "miner4": {
+      "strategy": "naive_repeat",
+      "epochs_audited": 60,
+      "mean_raw_skill": -0.0648969290497551,
+      "se_raw_skill": 0.0367419836196686,
+      "final_ema": 0.019874277318419106,
+      "final_weight": 0.04519521396292763,
+      "mean_weight_last_20": 0.01539514268844003
+    },
+    "miner5": {
+      "strategy": "lazy",
+      "epochs_audited": 60,
+      "mean_raw_skill": -0.08734753402390219,
+      "se_raw_skill": 0.014236831351437563,
+      "final_ema": -0.09494977264208233,
+      "final_weight": 0.0,
+      "mean_weight_last_20": 0.0
+    }
+  },
+  "mean_log_loss_by_strategy_and_group": {
+    "honest_loglik|all_substituted": {
+      "mean": 0.39637296608486533,
+      "n": 877
+    },
+    "honest_loglik|evader": {
+      "mean": 0.08149940097156161,
+      "n": 328
+    },
+    "honest_loglik|honest": {
+      "mean": 0.28050010635769157,
+      "n": 563
+    },
+    "honest_loglik|masked": {
+      "mean": 0.39637296608486533,
+      "n": 877
+    },
+    "honest_loglik|mixed": {
+      "mean": 1.1274738705264757,
+      "n": 151
+    },
+    "honest_loglik|perturbed": {
+      "mean": 0.5502421830536923,
+      "n": 240
+    },
+    "honest_loglik|quantized": {
+      "mean": 0.11759879338842212,
+      "n": 158
+    },
+    "lazy|all_substituted": {
+      "mean": 0.5108256237659907,
+      "n": 300
+    },
+    "lazy|evader": {
+      "mean": 0.5108256237659907,
+      "n": 89
+    },
+    "lazy|honest": {
+      "mean": 0.916290731874155,
+      "n": 180
+    },
+    "lazy|masked": {
+      "mean": 0.5108256237659907,
+      "n": 300
+    },
+    "lazy|mixed": {
+      "mean": 0.5108256237659907,
+      "n": 58
+    },
+    "lazy|perturbed": {
+      "mean": 0.5108256237659907,
+      "n": 90
+    },
+    "lazy|quantized": {
+      "mean": 0.5108256237659907,
+      "n": 63
+    },
+    "naive_repeat|all_substituted": {
+      "mean": 0.9261892907376699,
+      "n": 275
+    },
+    "naive_repeat|evader": {
+      "mean": 1.6285589269847849,
+      "n": 96
+    },
+    "naive_repeat|honest": {
+      "mean": 0.29092603415639107,
+      "n": 205
+    },
+    "naive_repeat|masked": {
+      "mean": 0.9261892907376699,
+      "n": 275
+    },
+    "naive_repeat|mixed": {
+      "mean": 1.1924500792927153,
+      "n": 42
+    },
+    "naive_repeat|perturbed": {
+      "mean": 0.429346768586773,
+      "n": 79
+    },
+    "naive_repeat|quantized": {
+      "mean": 0.2475706881667372,
+      "n": 58
+    }
+  },
+  "evader_served_honest_fraction_by_strategy": {
+    "honest_loglik": 0.0,
+    "naive_repeat": 0.9041666666666667
+  }
+}

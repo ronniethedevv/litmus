@@ -41,8 +41,12 @@ def build_schedule(
     block_hash: str,
     responsive_miners: Sequence[str],
     cfg: LitmusConfig,
+    real_endpoint_ids: Sequence[str] = (),
 ) -> EpochSchedule:
-    """Deterministic in (epoch, seed, block hash, miner set, config)."""
+    """Deterministic in (epoch, seed, block hash, miner set, config, real-endpoint pool).
+
+    Real endpoints (§2.2, unscored) come from their own PRF stream, so the decoy part of the
+    schedule is identical with or without them."""
     rng = prf_rng(seed, block_hash, f"epoch|{epoch}")
     miners = sorted(set(responsive_miners))
     audited = sorted(rng.sample(miners, min(cfg.n_max_audited, len(miners))))  # D12
@@ -74,6 +78,19 @@ def build_schedule(
                     lora_seed=mrng.randrange(2**31),
                 )
             )
+    pool = sorted(set(real_endpoint_ids))
+    for miner in audited if pool else ():
+        rrng = prf_rng(seed, block_hash, f"real|{epoch}|{miner}")
+        m = rrng.randint(min(cfg.m_real_min, len(pool)), min(cfg.m_real_max, len(pool)))
+        for j, eid in enumerate(rrng.sample(pool, m)):
+            entries.append(
+                ScheduleEntry(
+                    token=_token(seed, block_hash, epoch, miner, cfg.k_decoys + j),
+                    miner_hotkey=miner,
+                    real_endpoint=True,
+                    real_endpoint_id=eid,
+                )
+            )
     erng = prf_rng(seed, block_hash, f"evader|{epoch}")  # D23
     lo_w, hi_w = cfg.evader_window_s_range
     lo_b, hi_b = cfg.evader_burst_factor_range
@@ -89,5 +106,6 @@ def build_schedule(
         honest_flash_attn=rng.random() < 0.5,  # D9: toggled per epoch
         quant_mix_base=quant_base,
         quant_mix_rules=quant_rules,
+        real_endpoint_ids=tuple(pool),
         entries=tuple(entries),
     )

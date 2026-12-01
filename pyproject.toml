@@ -27,10 +27,11 @@ dev = [
   "mypy>=1.10",
   "matplotlib>=3.8",
 ]
-chain = ["bittensor>=11,<12"]
+chain = ["bittensor==11.3.7"]  # exact: everything was verified against this version
 llm = [
-  "llama-cpp-python>=0.3",
+  "llama-cpp-python==0.3.38",  # matches the CPU wheel pinned in install.sh
   "huggingface_hub>=0.23",
+  "gguf>=0.10",  # the validator writes per-task LoRA files (D10)
 ]
 
 [tool.hatch.build.targets.wheel]

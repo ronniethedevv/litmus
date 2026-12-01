@@ -7,8 +7,8 @@
 Pay-as-you-go AI is sold through layers of providers, routers and resellers. The buyer can't see which model actually answered. Cutting costs is tempting: serve a quantized model, swap in a smaller one, route a share of traffic to something cheaper, or behave honestly only when someone seems to be testing.
 
 Evidence (cite these exact sources; don't embellish):
-- **Model Equality Testing** (Gao, Liang, Guestrin, ICLR 2025, arXiv 2410.20247): **11 of 31** commercial Llama endpoints served output distributions different from Meta's reference weights.
-- **Shadow API audits** (Zhang et al., CISPA, "Real Money, Fake Models", arXiv 2603.01919, March 2026): 17 shadow LLM APIs audited against the official APIs they resell. On MedQA, Gemini-2.5-flash scored 83.82% through the official API and about 37% through shadow APIs.
+- **Model Equality Testing** (Gao, Liang, Guestrin, ICLR 2025, arXiv 2410.20247): **11 of 31** commercial Llama endpoints (four Llama models, nine providers, summer 2024) served output distributions different from Meta's reference weights; each audit cost under $1. Checked against the paper PDF (v2), 2026-12-01.
+- **Shadow API audits** (Zhang et al., CISPA, "Real Money, Fake Models", arXiv 2603.01919, March 2026): 17 shadow APIs, used in 187 academic papers, checked against the official APIs they claim to resell (verified via the paper's HTML text on huggingface.co/papers, 2026-12-01). On MedQA, Gemini-2.5-flash scored 83.82% through the official API and about 37% through shadow APIs.
 - **Boundary-probe audit** (arXiv 2605.29524): detects mixed-routing substitution at only 5–10% substituted traffic. **7 of 27** platform–model cells in a six-platform shadow-API audit were statistically inconsistent with their reference endpoints.
 - **Cai et al.** (arXiv 2504.04715, Berkeley): formalizes model-substitution auditing. Software detection is weak against adversaries; the authors point to TEEs as the most actionable defense for providers that cooperate.
 - **Malicious router study** (Liu et al., "Your Agent Is Mine", arXiv 2604.08407, April 2026): 9 routers injected malicious code, 17 touched researcher-owned AWS canary credentials, and 1 drained ETH from a researcher-owned key. *These figures come from secondary coverage; check them against the paper before using them in the pitch.*
@@ -16,10 +16,12 @@ Evidence (cite these exact sources; don't embellish):
 
 ## Why existing subnets don't cover this
 Several Bittensor subnets already verify inference. Each one verifies **its own miners**:
-- SN53 engy: TOPLOC activation fingerprints
-- SN96 Verathos: sumcheck proofs over Merkle-committed weights
-- SN2: zkML proof-of-inference
-- SN28: TEE routing
+- SN53 engy: TOPLOC activation fingerprints on its miners' responses, weights pinned by a Merkle root (github.com/hanlinai/engy)
+- SN96 Verathos: since 2026-10-15 "Verathos Decide", validators recompute a hidden sample of its operators' requests in fp32 and compare probability vectors; the earlier design used commitments plus canary audits (github.com/verathos-ai/verathos)
+- SN2 Dani Labs (formerly Omron / DSperse): zkML proof-of-inference from its miners (github.com/inference-labs-inc/subnet-2)
+- SN28 gm (SayGM): a TEE gateway that attests its miners' runtime and routing to upstream APIs, but trusts that the upstream serves the advertised model (github.com/taostat/gm-miner)
+
+Checked 2026-12-01 against each project's README. Closest overlap seen: "ProviderRank", a pitch (no repo or netuid found) to rank provider endpoints for the same model on latency, success and schema; no mention of substitution detection. Watch it.
 
 None of them audits **third-party** endpoints from the outside: OpenAI-compatible resellers, router providers, shadow APIs. Those are black boxes that won't cooperate. Litmus is the external auditor.
 
@@ -46,6 +48,7 @@ A calibrated probability, per endpoint per epoch, that the endpoint is not servi
 - **Roadmap to mainnet:** testnet demo → public leaderboard with real endpoints → design-partner pilots → mainnet registration.
 
 ## Judging map (Track 1)
+*Weights confirmed on the official HackQuest page (Prizes & Judging tab, screenshots from Ronnie, 2026-12-01). The official descriptions are in docs/06_submission_checklist.md.*
 | Criterion | Weight | Where we earn it |
 |---|---|---|
 | Incentive mechanism design | 30% | docs/02. Decoy ground truth, log-loss skill over a baseline, pay proportional to score (not rank), hidden assignments per miner, committed schedules, secret per-epoch substitutes, an evader decoy that rewards stealthy auditing |

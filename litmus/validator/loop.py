@@ -26,7 +26,7 @@ from litmus.config import LitmusConfig
 from litmus.protocol import AuditBatch, AuditTask, EpochSchedule, Reveal, VerdictBatch
 from litmus.scoring import probs_with_missing, raw_skill, update_scores, weights
 from litmus.validator.assign import build_schedule
-from litmus.validator.commit import EpochSecret, make_commitment, make_reveal
+from litmus.validator.commit import EpochSecret, make_commitment, make_reveal, timelock_payload
 from litmus.validator.store import Store
 
 
@@ -44,7 +44,9 @@ class ChainView(Protocol):
     def epoch_start_block(self) -> int: ...
     def miners(self) -> list[MinerInfo]: ...
     def publish_commitment(self, data: str) -> int: ...  # returns the inclusion block
+    def publish_timelocked(self, data: str, reveal_at_unix: float) -> int: ...  # D28
     def set_weights(self, weights: dict[str, float]) -> None: ...
+    def owner_hotkey(self) -> str | None: ...  # D26 fallback recipient
 
 
 class MinerTransport(Protocol):
@@ -82,7 +84,9 @@ class EpochRunner:
         wall_clock: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         log: Callable[[str], None] = print,
+        real_endpoint_ids: Sequence[str] = (),
     ) -> None:
+        self.real_endpoint_ids = tuple(real_endpoint_ids)  # §2.2 pool (unscored)
         self.cfg, self.chain, self.transport = cfg, chain, transport
         self.load_epoch, self.store, self.dry_run = load_epoch, store, dry_run
         self.poll_s, self.block_wait_s = poll_s, block_wait_s
@@ -107,6 +111,19 @@ class EpochRunner:
         commitment = make_commitment(epoch, secret, self.chain.epoch_start_block(), hotkeys, cfg)
         if self.chain.block() >= commitment.randomness_block:
             raise RuntimeError("too late to commit before the randomness block")
+        if cfg.timelock_secret:  # D28: sealed secret first, opened by the chain after the deadline
+            blocks_left = commitment.randomness_block - self.chain.block()
+            reveal_at = (
+                self.wall_clock()
+                + blocks_left * self.block_wait_s
+                + cfg.audit_deadline_s
+                + cfg.timelock_margin_s
+            )
+            tl_block = await asyncio.to_thread(
+                self.chain.publish_timelocked, timelock_payload(epoch, secret), reveal_at
+            )
+            if tl_block >= commitment.randomness_block:
+                raise RuntimeError("timelocked secret landed at or after the randomness block")
         inclusion = await asyncio.to_thread(
             self.chain.publish_commitment, commitment.model_dump_json()
         )
@@ -123,6 +140,7 @@ class EpochRunner:
             block_hash=block_hash,
             responsive_miners=hotkeys,
             cfg=cfg,
+            real_endpoint_ids=self.real_endpoint_ids,
         )
         tasks = self.load_epoch(sched)
         by_hotkey = {m.hotkey: m for m in responsive}
@@ -171,10 +189,21 @@ class EpochRunner:
         scores = update_scores(prev, skills, cfg.ema_alpha, nonresponsive=offline)
         for hk in hotkeys:
             scores.setdefault(hk, 0.0)
-        w = weights(scores, responsive=hotkeys)
+        owner = await asyncio.to_thread(self.chain.owner_hotkey)
+        w = weights(scores, responsive=hotkeys, owner=owner)
         reveal = make_reveal(epoch, secret, sched, hotkeys, verdicts=list(got.values()))
         self.store.save_scores(scores)
         self.store.save_reveal(reveal, w)
+        self.store.save_epoch_scores(epoch, skills, scores, w)
+        real_rows = [  # §2.2/§7: verdicts on real endpoints feed the product, never the score
+            (e.real_endpoint_id, hk, v.p_substituted, v.n_queries)
+            for hk, vb in got.items()
+            for v in vb.verdicts
+            for e in sched.entries_for(hk)
+            if e.real_endpoint and e.token == v.token and e.real_endpoint_id
+        ]
+        if real_rows:
+            self.store.save_real_verdicts(epoch, real_rows)
         if self.dry_run:
             self.log("DRY RUN: would set weights " + json.dumps(w, sort_keys=True))
         else:

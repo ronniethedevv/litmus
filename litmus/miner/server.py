@@ -93,6 +93,7 @@ class MinerService:
         wall_clock: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
+        log: Callable[[str], None] = lambda s: print(s, flush=True),
     ) -> None:
         self.hotkey = hotkey
         self.auditor = auditor
@@ -100,7 +101,7 @@ class MinerService:
         self.endpoint_ok = endpoint_ok
         self.limits = limits or BatchLimits.from_config(LitmusConfig())
         self.margin_s = margin_s
-        self.wall_clock, self.sleep, self.clock = wall_clock, sleep, clock
+        self.wall_clock, self.sleep, self.clock, self.log = wall_clock, sleep, clock, log
         self.jobs: dict[tuple[str, int], EpochJob] = {}
 
     def check(self, validator: str, batch: AuditBatch) -> None:
@@ -146,6 +147,7 @@ class MinerService:
                 )
             except Exception as e:  # one failed audit mustn't sink the batch; record it
                 job.errors.append(f"{t.token}: {e!r}")
+                self.log(f"epoch {batch.epoch}: audit {t.token[:8]} failed: {e!r}")
                 return
             job.verdicts[t.token] = v
 
@@ -156,6 +158,7 @@ class MinerService:
                 await asyncio.wait_for(asyncio.gather(*(run_one(t) for t in batch.tasks)), timeout)
             except TimeoutError:
                 job.errors.append("deadline reached")
+                self.log(f"epoch {batch.epoch}: deadline reached, {len(job.verdicts)} done")
 
         job.task = asyncio.get_running_loop().create_task(run_all())
         return True
@@ -203,8 +206,15 @@ def create_miner_app(
             )
 
     @app.get("/health")
-    async def health() -> dict[str, str]:  # unauthenticated liveness + identity check
-        return {"hotkey": service.hotkey}
+    async def health(request: Request) -> Response:
+        """D27: a validator-signed request gets a reply signed by this miner's hotkey, so
+        only the real hotkey owner can count as responsive."""
+        caller = await _auth(request)
+        if isinstance(caller, JSONResponse):
+            return caller
+        body = json.dumps({"hotkey": service.hotkey}, separators=(",", ":")).encode()
+        headers = sign_response(body, "/health", caller)
+        return Response(content=body, media_type="application/json", headers=headers)
 
     @app.post("/audit")
     async def audit(request: Request) -> Response:

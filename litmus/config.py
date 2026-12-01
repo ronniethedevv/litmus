@@ -31,6 +31,12 @@ DEPLOYMENT_FIELDS = frozenset(
         "gateway_url",
         "benchmark_hashes_path",
         "upstream_timeout_s",
+        "timelock_secret",
+        "timelock_margin_s",
+        "real_endpoints_path",
+        "trust_window_epochs",
+        "trust_consistent_p",
+        "trust_inconsistent_p",
     }
 )
 
@@ -115,6 +121,10 @@ class LitmusConfig(BaseSettings):
 
     # --- Product (§7) ---
     trust_min_percentile: float = Field(25.0, ge=0.0, le=100.0)
+    # product presentation only (not scoring); provisional, see PROGRESS open questions
+    trust_window_epochs: int = Field(20, ge=1)
+    trust_consistent_p: float = Field(0.1, gt=0.0, lt=0.5)
+    trust_inconsistent_p: float = Field(0.9, gt=0.5, lt=1.0)
 
     # --- Deployment ---
     network: str = "test"
@@ -122,6 +132,13 @@ class LitmusConfig(BaseSettings):
     wallet_name: str = "litmus-owner"
     wallet_hotkey: str = "default"
     gateway_url: str = "http://127.0.0.1:8100"
+    # D28: also publish the epoch secret as a drand-timelocked channel commitment that the chain
+    # reveals by itself after the audit deadline (+ margin). Off until the first plain testnet
+    # run works (approved plan); turning it on doesn't change any schedule or score.
+    timelock_secret: bool = False
+    # §2.2 real endpoints (litmus/gateway/real.py); None = decoys only
+    real_endpoints_path: str | None = None
+    timelock_margin_s: int = Field(300, ge=0)
 
     @model_validator(mode="after")
     def _check(self) -> Self:

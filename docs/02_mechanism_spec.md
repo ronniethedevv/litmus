@@ -65,11 +65,13 @@ This decoy rewards auditing that looks like ordinary traffic. Real cheaters can 
 - **Seed-first commitment (D11):**
   1. Before epoch block b, the validator publishes `H_seed = sha256(epoch ∥ seed ∥ salt)` **on-chain** (commitments) and on its public JSON endpoint, together with `miners_hash` (sha256 of the canonical sorted responsive-miner set) and `config_hash` (sha256 of the canonical mechanism parameters) (D20). The schedule depends on both, so fixing them before the randomness exists stops the validator grinding outcomes by changing either.
   2. All epoch randomness (π, labels, variants, substitute recipes, the audited subset, opaque tokens) is derived as `HMAC(seed, blockhash(b + δ))`. That block hash didn't exist when the seed was committed, so the validator can't grind labels.
-  3. After scoring, the validator reveals `seed`, `salt`, the responsive-miner set and the canonical `schedule_json` (sorted keys, no whitespace). Anyone can check H_seed, `miners_hash` and `config_hash`, re-derive the whole schedule (`scripts/verify_schedule.py`) and recompute their own score.
+  3. After scoring, the validator reveals `seed`, `salt`, the responsive-miner set and the canonical `schedule_json` (sorted keys, no whitespace). Anyone can check H_seed, `miners_hash` and `config_hash`, re-derive the whole schedule (`scripts/verify_schedule.py`; `scripts/verify_epoch.py` checks a whole epoch against chain state in one command) and recompute their own score.
   - Known limit: the validator knows the labels during the epoch and could leak them to its own miner. Multiple independent validators, and Yuma consensus across them, are the mitigation path.
 
 ### Known limit: validator aborts and withheld reveals (D24)
 On testnet we run the only validator, so there is no penalty for aborting an epoch after seeing the schedule or for withholding a reveal. Commitments are on-chain, so both are publicly visible. With multiple validators, a reveal-or-slash rule (or exclusion from consensus for validators without a matching reveal) is on the mainnet roadmap.
+
+**Fix (D28, approved; code ready behind `LITMUS_TIMELOCK_SECRET`, switched on after the first plain testnet run):** publish the epoch secret as a v11 drand-timelocked channel commitment (`SetChannelCommitment(..., reveal_round=...)`), set to unlock after the audit deadline. The chain then reveals the seed itself, so a validator can no longer withhold it. The sealed payload `{epoch, seed, salt}` goes on channel 1 before the plain commitment on channel 0, and both must land before the randomness block. Once the chain opens it, anyone checks it against `H_seed` (`verify.timelocked_secret_ok`). The plain `H_seed` commitment stays, so the existing checks keep working if the timelock path fails.
 
 ### Known limit (be upfront about it in the pitch)
 On testnet everything goes through the validator's gateway, so miners can't tell decoys from real endpoints by URL. But real providers then see the gateway's IP, not the miners'. The production design is different: decoys sit at varied hosts behind realistic provider-style front ends, and miners query real endpoints directly from their own machines. Document this as the path to mainnet.
@@ -97,7 +99,8 @@ For miner i with scored tasks j = 1..K_i, label y_j and report p_ij:
 - **Weights (over responsive miners only): w_i = max(0, S_i) / Σ_j max(0, S_j).** Pay is linear in skill. No top-k, no exponent, no rank-based payout.
   - Why: rank-based and winner-take-all payouts push forecasters to exaggerate their beliefs (Witkowski et al., "Incentive-Compatible Forecasting Competitions", arXiv 2101.01816). Linear shares avoid amplifying that.
   - Limitation: normalised shares are still a competitive payout, not a strictly proper one. The upgrade path is the weighted-score wagering of Lambert et al. (EC'08) — note it in the docs.
-- If every max(0, S_i) is 0, the validator sets uniform weights over responsive miners (or burns, if the v11 hyperparameters allow; check).
+- **Fallback (D26):** if every max(0, S_i) is 0 (cold start, or every responsive miner is gaming), the validator puts all weight on the **subnet owner's hotkey**, so placeholder miners that only answer the health check earn nothing.
+- **Responsiveness (D27):** a miner is responsive when it answers a validator-signed `GET /health` with a reply signed by its own registered hotkey (btauth/1, method `RESPONSE`). An unsigned reply, or one signed by any other key, counts as not responsive.
 - Weights are submitted with `set_weights`. Enable commit-reveal for weights if the subnet hyperparameters allow (check `btcli` hparams in v11).
 
 ### 5.3 Worked example (reproduce this as a unit test)
@@ -133,23 +136,23 @@ Weights (single epoch, no EMA, w ∝ max(0, s)): A 49.5%, B 27.6%, C 23.0%, D 0%
 | 15 | Load griefing (registering many hotkeys, or long prompts slowing the shared farm) | Audited subset ≤ N_max (D12); prompt-token cap and per-miner fair queuing at the gateway | Gateway tests |
 | 16 | Going offline to freeze a lucky score; rotating one audit stack across hotkeys | D21: only responsive miners are paid; non-responsive scores decay | Sim: optional stopper and rotating hotkeys |
 
-### 6.1 Evidence status (2026-11-30, after Gate 1)
+### 6.1 Evidence status (2026-11-30, after Gate 2; evader share 0.35)
 | # | Status | Evidence |
 |---|---|---|
 | 1 | shown (sim) | lazy: 0% weight in all 10 seeds (results/2026-11-30_sim_README.md) |
 | 2 | shown (sim + test) | random: 0% weight in all seeds; EMA ends negative (D3 test) |
 | 3 | shown (sim) | copier: 0% weight in all seeds |
-| 4 | shown (sim) | sybil operator / solo weight ratio median 3.02 over 5 seeds; per-hotkey skill equal within CI |
+| 4 | shown (sim) | one operator's 3 hotkeys vs a solo miner, per-hotkey difference over 15 seeds: skill +0.016 [−0.009, +0.041], weight +1.0 points [−1.9, +3.9] (results/2026-11-30_sim_aggregate.json) |
 | 5 | partial | field-level leak test at chance including mock real endpoints (results/2026-11-30_leak_test.json); content and latency differences vs real GPU endpoints remain (§3 known limit) |
 | 6 | shown | leak test: every constant-by-design field has one value across variants; classifiers at chance |
 | 7 | shown (real model + sim) | D22: padded per-token latency within about 2% across decoy types, 1% overflow (results/2026-11-30_latency_pad.json); timing_only 0% weight; hybrid likelihood + timing below honest |
-| 8 | shown, with nuance | naive_repeat trips the evader on 90% of evader queries, earns about 5% weight (negative skill at evader share ≥ 0.35); paced repetition ties honest and is treated as a legitimate method |
+| 8 | shown, with nuance | naive_repeat trips the evader on 90% of evader queries; skill −0.095 [−0.135, −0.055], weight 0.8% per hotkey (0% in 4 of 10 seeds). Paced repetition roughly ties honest (+0.216 vs +0.234, difference inside the CI) and is treated as a legitimate method |
 | 9 | shown (tests) | gateway: 31st request → 429; n counts toward the budget |
 | 10 | shown (tests) | reveal verification incl. full re-derivation, miner set and config binding (D20), randomness-block rule and inclusion (D24), verdict receipts |
 | 11 | documentation | v11 `SetWeights` uses timelock commit-reveal when the subnet enables it (default on); to be confirmed live on testnet |
 | 12 | design argument only | fresh secret substitutes and tokens every epoch (D10, D11). Not simulated: the sample banks are reused, so a memoriser test would measure a sim artifact |
 | 13 | shown (real-model test) | gateway whitelist + T_min + secret seeds: a miner requesting greedy decoding can't exact-match a cached local copy |
-| 14 | shown (sim) | colluding pair minus solo skill −0.006 [−0.040, +0.027] over 5 seeds |
+| 14 | shown (sim) | colluding pair minus solo skill +0.004 [−0.039, +0.048] over 5 seeds |
 | 15 | shown (tests) | audited subset ≤ N_max (D12); prompt cap 413 and per-miner fair queuing at the gateway |
 | 16 | shown (sim) | optional stopping / hotkey rotation (D21): stopper earns 0.32–0.41× a steady miner; 3 rotating hotkeys 0.35–0.39× one steady hotkey |
 
@@ -203,4 +206,4 @@ Compute-bound parameters were set by D13 (Option A) from measured CPU throughput
 - Witkowski et al., "Incentive-Compatible Forecasting Competitions", arXiv 2101.01816
 - Lambert et al., "Self-Financed Wagering Mechanisms for Forecasting", ACM EC 2008
 
-Verification status (2026-11-30): arxiv.org and dragos.com are blocked by this cloud environment's network policy, so 2603.01919, 2604.08407 and the Dragos post were confirmed by web search, not by reading the primary text. Figures quoted in docs/01 from 2604.08407 come from secondary coverage and must be checked against the paper before they go in the pitch.
+Verification status (updated 2026-12-01): 2410.20247 checked against the PDF (v2); 2603.01919 and 2504.04715 checked via their HTML text on huggingface.co/papers. Earlier status (2026-11-30): arxiv.org and dragos.com are blocked by this cloud environment's network policy, so 2603.01919, 2604.08407 and the Dragos post were confirmed by web search, not by reading the primary text. Figures quoted in docs/01 from 2604.08407 come from secondary coverage and must be checked against the paper before they go in the pitch.
