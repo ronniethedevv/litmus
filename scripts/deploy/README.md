@@ -5,7 +5,8 @@ Follow this from your phone over SSH. Each grey block is one copy-paste.
 
 ## 0. What you need
 - A VPS: Ubuntu 24.04, x86-64, **8 dedicated vCPU**, 16 GB RAM, 40 GB disk, public IPv4.
-- An SSH app on your phone (for example Termius). Log in as a normal user with `sudo`, not root.
+- An SSH app on your phone (for example Termius). Log in as a normal user with `sudo`, not root,
+  and in the `adm` group so the health check can read the logs (`usermod -aG sudo,adm <user>`).
 - Paper and a pen for the wallet mnemonic.
 
 ## 1. Get the code
