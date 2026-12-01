@@ -26,6 +26,7 @@ Banks are random samples, so a rebuild gives statistically equivalent but not id
 
 **Working agreements (from Ronnie)**
 - No AI attribution anywhere (CLAUDE.md rule 8).
+- **Commit author is RONNIE** (GitHub noreply address; see CLAUDE.md rule 8). The cloud default author "Claude" was used for the first 87 commits; rewriting that history is planned for submission day together with removing the assistant files. Don't rewrite history before then.
 - At each approved phase gate: open a PR from the work branch into `main` and merge it yourself (regular merge commit), then restart the work branch from `main`. Don't merge mid-phase.
 - Ronnie is phone-first: short updates, copy-paste commands in code blocks.
 - Never present synthetic or simulated numbers as measurements. Wait for thorough confirmation before calling results final.
