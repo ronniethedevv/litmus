@@ -14,6 +14,10 @@ on part of the traffic saves the seller money and is invisible from outside.
   (Gao, Liang, Guestrin, *Model Equality Testing*, ICLR 2025, arXiv 2410.20247).
 - On MedQA, accuracy fell "from 83.82% with the official API to approximately 37.00% across all
   examined shadow APIs" (Zhang et al., CISPA, arXiv 2603.01919).
+- Users running real traffic measure it. One production deployment of about 18 million messages
+  found "First-party DeepSeek scored 90% on GPQA and 81% on TAU. DigitalOcean, serving the same
+  published weights, scored 75% and 58%" (Umesh Malik, "Debugging OpenRouter in production",
+  2026-09-12).
 - It's still happening. In August 2026, Artificial Analysis launched an index measuring how much
   of an open-weight model's accuracy each API endpoint preserves: "Providers trade off accuracy
   to optimize for speed and cost. They quantize weights, write custom kernels and tune their
@@ -39,8 +43,10 @@ on part of the traffic saves the seller money and is invisible from outside.
   reference weights or cooperate.
 
 ## The product
-A **trust score per endpoint**: a calibrated probability, refreshed every epoch, that an API
-is not serving the model it advertises. Delivered as a free public leaderboard, an audit API
+An **equivalence check per endpoint**: does this API behave like the real model it advertises?
+Whether the cause is a cheaper swap, undisclosed quantization or a misconfigured server, the buyer
+gets a calibrated probability, refreshed every epoch, that the API is not serving the model it
+advertises. Delivered as a free public leaderboard, an audit API
 (`GET /trust/{endpoint}`) and continuous monitoring.
 
 ## How it works
@@ -88,12 +94,20 @@ its own gateway and its routing to upstream APIs, but trusts the upstream model.
 the outside.
 
 ## Who pays
-| Customer | Why they pay |
-|---|---|
-| AI research labs | results through third-party APIs must be reproducible |
-| Enterprises buying through resellers | proof they get the model in the contract |
-| Routers and aggregators | certify the providers they route to |
-| Agent platforms | pick providers by measured trust, not claims |
+| Customer | Why they pay | Evidence |
+|---|---|---|
+| **Open-weight model makers** | third parties serving a degraded copy damage their model's reputation | Moonshot built and runs its own vendor checker for Kimi K2 "to monitor and enhance the quality of all K2 APIs" (MoonshotAI/K2-Vendor-Verifier) |
+| **Agent and coding-tool builders** | tool calls and accuracy break on some providers of the same model | production analysis above: "Most other hosts underperformed first-party by 5-7 points on tool-calling tasks" |
+| AI research labs | results through third-party APIs must be reproducible | — |
+| Enterprises buying through resellers | proof they get the model in the contract | — |
+| Honest providers | a public badge proves they serve the real model | — |
+| Routers and aggregators | a partner and data source more than a buyer: they are building their own quality routing | — |
+
+**First offer: launch-week vendor monitoring for model makers.** Problems cluster right after a
+new open model ships, when many vendors start serving it at once: OpenRouter's COO noted the
+exception "is when a model is first released", and Moonshot built its vendor checker right after
+Kimi K2 launched. A model maker buys independent, continuous checks of every vendor of its new
+model for its first weeks, with public results that push vendors to fix problems.
 
 **Monetization:** a subscription per monitored endpoint (continuous trust scores and alerts);
 metered access to the audit API; a certification fee per provider and model (continuous audits
@@ -118,8 +132,8 @@ partners rather than guessed here.
   so miners can see exactly where they stand.
 
 ## Go-to-market
-**Target customers,** in order of how quickly they feel the pain: API routers and aggregators,
-AI research labs, enterprises buying through resellers, then agent platforms (table above).
+**Target customers,** in order of how quickly they feel the pain: open-weight model makers, agent
+and coding-tool builders, research labs, enterprises, then honest providers (table above).
 
 **Acquisition channels:**
 1. **The free public leaderboard is the lead magnet.** Each statistically significant finding
@@ -146,6 +160,25 @@ one genuine and one a cheaper swap) → a claimed model that providers actually 
 (about 7–9B and up; the 0.5B CPU model used here has no paid provider) with GPU-hosted decoys →
 public leaderboard with real endpoints → design-partner pilots
 → decoys behind varied, realistic front ends (so they look like real providers) → mainnet.
+
+## Competition
+| Who | What they do | How Litmus differs |
+|---|---|---|
+| Artificial Analysis | Endpoint Accuracy Index: known benchmarks against a self-hosted reference, a few models | many independent auditors, ordinary-looking prompts, continuous, verifiable on-chain |
+| Model makers' own checkers (e.g. Moonshot K2 Vendor Verifier) | one company checks vendors of its own model | neutral and multi-model; a model maker can be a customer instead of building and running one |
+| Router quality routing | routers filter providers internally | independent of the router being judged; results are public |
+| Research tools (e.g. KBF, Model Equality Testing) | methods, run as one-off audits | Litmus turns such methods into a continuously paid, competitive service |
+
+## Risks, stated plainly
+- **Willingness to pay is not yet proven.** The pain is documented, but people use free
+  workarounds today (pinning a provider, router filters, public benchmarks, first-party APIs).
+  Next step: direct conversations with model makers and agent builders.
+- **Counter-evidence:** OpenRouter's COO said in 2025 that they "don't have good evidence that
+  providers are doing weird stuff that materially affects model accuracy", with the exception of
+  newly released models. Litmus is framed as an equivalence check, useful for bugs and
+  misconfiguration as much as for deliberate swaps.
+- **Coverage:** today Litmus audits short chat completions. The loudest complaints are about tool
+  calls and long inputs; decoys for both are the next mechanism extension.
 
 ## Honest limits
 Small-share mixing (10% of traffic) is near-undetectable at a CPU-sized query budget; decoys

@@ -26,12 +26,15 @@ def _store() -> Store:
         720,
         [
             ("prov-x", "A", 0.97, 30),
+            ("prov-z", "A", 0.99, 30),  # one verdict only: never a firm statement
             ("prov-x", "B", 0.85, 30),
             ("prov-x", "C", 0.0, 30),  # ignored: below the percentile cut
             ("prov-x", "D", 0.0, 30),  # ignored: negative skill
             ("prov-y", "D", 1.0, 30),  # only unqualified auditors
         ],
     )
+    st.save_commitment(make_commitment(1080, EpochSecret.new(), 1080, ["A"], CFG))
+    st.save_real_verdicts(1080, [("prov-x", "A", 0.96, 30)])  # A again, next epoch
     return st
 
 
@@ -43,12 +46,25 @@ def test_eligible_auditors_cut() -> None:
 def test_trust_is_the_skill_weighted_mean_of_qualified_auditors() -> None:
     t = trust_scores(_store(), CFG, {"prov-x": "model-x"})
     x = next(e for e in t["endpoints"] if e["endpoint_id"] == "prov-x")
-    assert x["p_substituted"] == pytest.approx((0.30 * 0.97 + 0.10 * 0.85) / 0.40)  # 0.94
-    assert x["auditors"] == 2 and x["verdicts"] == 2 and x["queries"] == 60
+    expect = (0.30 * 0.97 + 0.10 * 0.85 + 0.30 * 0.96) / 0.70  # about 0.95
+    assert x["p_substituted"] == pytest.approx(expect)
+    assert x["auditors"] == 2 and x["verdicts"] == 3 and x["queries"] == 90
+    lo, hi = x["ci95"]
+    assert 0.5 < lo <= x["p_substituted"] <= hi <= 1.0
     assert x["statement"] == "inconsistent with the reference model"
     assert x["provider_model"] == "model-x"
+    assert x["measured_from_utc"] and x["measured_to_utc"]  # dated, like any measurement
+    z = next(e for e in t["endpoints"] if e["endpoint_id"] == "prov-z")
+    assert z["p_substituted"] == pytest.approx(0.99) and z["statement"] == "inconclusive"
     y = next(e for e in t["endpoints"] if e["endpoint_id"] == "prov-y")
     assert y["p_substituted"] is None and y["statement"] == "no qualified auditors yet"
+
+
+def test_wide_interval_or_few_verdicts_stay_inconclusive() -> None:
+    assert statement(0.95, CFG, (0.40, 0.99), 10) == "inconclusive"  # interval crosses 0.5
+    assert statement(0.95, CFG, (0.80, 0.99), 2) == "inconclusive"  # too few verdicts
+    assert statement(0.95, CFG, (0.80, 0.99), 3) == "inconsistent with the reference model"
+    assert statement(0.05, CFG, (0.01, 0.30), 5) == "consistent with the reference model"
 
 
 def test_statement_is_statistical() -> None:
@@ -65,6 +81,7 @@ def test_trust_api_routes() -> None:
     assert {e["endpoint_id"] for e in client.get("/trust").json()["endpoints"]} == {
         "prov-x",
         "prov-y",
+        "prov-z",
     }
     one = client.get("/trust/prov-x").json()
     assert one["endpoint_id"] == "prov-x" and "method" in one

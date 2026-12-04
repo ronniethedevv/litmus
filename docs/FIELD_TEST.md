@@ -32,13 +32,10 @@ Wait until both show **Running**, then note each endpoint's URL.
 
 **3. Token on the VPS.** Create an access token on huggingface.co (Settings → Access Tokens)
 that can call your endpoints. The endpoint page shows a ready-made test request you can use to
-check it. Then, on the VPS (the token never goes into chat or the repo):
+check it. Then, on the VPS (the token never goes into chat or the repo), run this and paste the
+token when asked (nothing shows while you paste; that's normal):
 ```bash
-nano ~/.litmus/secrets.env
-```
-Type one line, `HF_TOKEN=` followed by the token, save, then:
-```bash
-chmod 600 ~/.litmus/secrets.env
+mkdir -p ~/.litmus && read -r -s -p "Paste the Hugging Face token: " T && printf 'HF_TOKEN=%s\n' "$T" > ~/.litmus/secrets.env && chmod 600 ~/.litmus/secrets.env && unset T && echo && echo saved
 ```
 
 **4. Seal the truth and set up the endpoint list.**

@@ -199,7 +199,7 @@ Compute-bound parameters were set by D13 (Option A) from measured CPU throughput
 - Cai, Shi, Zhao, Song, "Are You Getting What You Pay For? Auditing Model Substitution in LLM APIs", arXiv 2504.04715; code: github.com/sunblaze-ucb/llm-api-audit
 - Zhu, Ye, Qiu, Zhu, Tan, Mannan, Michala, Popa, Neiswanger, "Auditing Black-Box LLM APIs with a Rank-Based Uniformity Test", ICLR 2026, arXiv 2506.06975 (v5 read in full, pp. 1–8, 2026-11-30)
 - Zhang, Jiang, Chen, Backes, Shen, Zhang (CISPA), "Real Money, Fake Models: Deceptive Model Claims in Shadow APIs", arXiv 2603.01919
-- Boundary-probe / mixed-routing audit, arXiv 2605.29524
+- Fang, Feng, Li, Zhou, "KBF: Knowledge Boundary as Fingerprint for Language Model and Black-Box API Auditing", arXiv 2605.29524
 - GateScope (LLM API gateway auditing), arXiv 2604.21083
 - Liu, Shou, Wen, Chen, Fang, Feng, "Your Agent Is Mine: Measuring Malicious Intermediary Attacks on the LLM Supply Chain", arXiv 2604.08407 (April 2026)
 - HD Moore (Dragos), "Three breaches, endless leaks: Your AI supply chain needs canaries", https://www.dragos.com/blog/ai-supply-chain-security-canary-tokens
