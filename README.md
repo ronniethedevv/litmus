@@ -20,7 +20,13 @@ ever sees the text that comes back. Serving a quantized model, a smaller model, 
 on part of the traffic saves the seller money and is invisible from outside. It's not
 hypothetical: in summer 2024, **11 of 31** commercial Llama endpoints across nine providers
 served a different output distribution from Meta's reference weights
-([Gao et al., ICLR 2025](https://arxiv.org/abs/2410.20247)).
+([Gao et al., ICLR 2025](https://arxiv.org/abs/2410.20247)). It's still happening: one
+production deployment of about 18 million messages measured the same DeepSeek model at 90% on
+GPQA from its maker and 75% from another host serving the same weights
+([production analysis, Sept 2026](https://umesh-malik.com/blog/openrouter-production-provider-bugs)).
+
+Whatever the cause (a cheaper swap, undisclosed quantization or a misconfigured server), the
+buyer's question is the same: **does this API behave like the real model?** Litmus answers it.
 
 Checking one endpoint once is a research project. Checking every endpoint, continuously, without
 the provider noticing it's being tested, needs many independent auditors and a fair way to pay
@@ -184,7 +190,8 @@ Python 3.12, FastAPI, httpx, llama-cpp-python (CPU), numpy, SQLite. Everything r
 
 ## Status
 **Working now:** the full mechanism; validator and miner over signed HTTP; one-command
-verification; the trust API for real endpoints (`GET /trust`); Docker and local end-to-end
+verification; the trust API for real endpoints (`GET /trust`, with 95% intervals, measurement
+dates and deliberately conservative statements); Docker and local end-to-end
 runs; every testnet step checked with btcli dry runs against live testnet.
 
 **Outstanding:** the 72-hour testnet run and its comparison with the prediction; the demo video.
@@ -223,7 +230,9 @@ Qwen2.5-0.5B-Instruct, checked 2026-12-01), so that needs a claimed model provid
 |---|---|
 | [`docs/MECHANISM.md`](docs/MECHANISM.md) | the incentive mechanism in five minutes, with the evidence |
 | [`docs/MINING.md`](docs/MINING.md) | running a miner, or writing your own auditor |
-| [`docs/PITCH.md`](docs/PITCH.md) | problem, customers, go-to-market |
+| [`docs/PITCH.md`](docs/PITCH.md) | problem, market, customers, competition, risks, go-to-market |
+| [`docs/research/2026-12-04_demand.md`](docs/research/2026-12-04_demand.md) | demand research, every source checked, counter-evidence included |
+| [`docs/FIELD_TEST.md`](docs/FIELD_TEST.md) | the sealed real-API field test |
 | [`docs/02_mechanism_spec.md`](docs/02_mechanism_spec.md) | the full specification and attack checklist |
 | [`docs/03_architecture.md`](docs/03_architecture.md) | components and data flow |
 | [`scripts/deploy/README.md`](scripts/deploy/README.md) | running the whole subnet on one VPS |
