@@ -85,6 +85,23 @@ async def audit(self, task, query, *, window_s, sleep, clock) -> AuditVerdict
 - `window_s`: how long you have; pace your queries with `sleep`
 - return `AuditVerdict(token=task.token, p_substituted=..., n_queries=...)`
 
+### Where the baseline is weakest, and published ideas to beat it
+The shipped method struggles most with **mixed routing**, where a cheap model answers only part of
+the traffic: at a 10% swap rate it separated swapped from honest endpoints with AUROC 0.55, close
+to chance (`results/2026-11-30_reference_miner_eval_loglik_pilot.json`, layout `per1_B30`). Two
+published methods worth trying:
+- **Knowledge-boundary probes (KBF).** Ask factual questions right at the edge of what the model
+  knows, where each model gives its own repeatable wrong answers. The authors report 95%
+  detection at a substitution rate as low as 15% in mixed-routing simulations (Fang et al.,
+  arXiv 2605.29524).
+- **Model Equality Testing (MET).** A two-sample test with a simple string kernel; the authors
+  report "a median of 77.4% power … using an average of just 10 samples per prompt" (Gao et al.,
+  ICLR 2025, arXiv 2410.20247). Litmus ships a version as a second engine
+  (`litmus/miner/engines/met_mmd.py`).
+
+Whatever you use, keep queries looking like ordinary traffic: the evader decoys punish anything
+recognisable as an audit, including fixed benchmark prompts.
+
 The gateway clamps temperature to at least 0.7, forces `top_p = 1`, replaces any `seed` and
 caps `max_tokens`, so exact-match tricks don't work. You need a statistical test. Ideas that
 the literature supports: likelihood or rank-based tests against your local model, MMD over

@@ -87,3 +87,7 @@ Deadline: **Jan 12, 2027, 23:59 UTC+8 (16:59 WAT).** Aim to finish by **Jan 10**
 | P5-T04 | Final checklist run (docs/06) and the HackQuest form text | All boxes ticked | draft (docs/SUBMISSION.md) |
 
 **Buffer: Jan 10–12.**
+
+
+## Proposed after the live run (needs approval)
+- Tool-call, truncation and ignored-settings decoys; report quality impact alongside difference (see PROGRESS open questions, 2026-12-04).

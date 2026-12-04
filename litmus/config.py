@@ -37,6 +37,7 @@ DEPLOYMENT_FIELDS = frozenset(
         "trust_window_epochs",
         "trust_consistent_p",
         "trust_inconsistent_p",
+        "trust_min_verdicts",
     }
 )
 
@@ -125,6 +126,7 @@ class LitmusConfig(BaseSettings):
     trust_window_epochs: int = Field(20, ge=1)
     trust_consistent_p: float = Field(0.1, gt=0.0, lt=0.5)
     trust_inconsistent_p: float = Field(0.9, gt=0.5, lt=1.0)
+    trust_min_verdicts: int = Field(3, ge=1)
 
     # --- Deployment ---
     network: str = "test"

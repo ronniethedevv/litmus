@@ -103,6 +103,12 @@ the outside.
 | Honest providers | a public badge proves they serve the real model | — |
 | Routers and aggregators | a partner and data source more than a buyer: they are building their own quality routing | — |
 
+**First offer: launch-week vendor monitoring for model makers.** Problems cluster right after a
+new open model ships, when many vendors start serving it at once: OpenRouter's COO noted the
+exception "is when a model is first released", and Moonshot built its vendor checker right after
+Kimi K2 launched. A model maker buys independent, continuous checks of every vendor of its new
+model for its first weeks, with public results that push vendors to fix problems.
+
 **Monetization:** a subscription per monitored endpoint (continuous trust scores and alerts);
 metered access to the audit API; a certification fee per provider and model (continuous audits
 plus a public badge); later, pay-per-report over stablecoin rails. Prices will be set with design
