@@ -16,7 +16,12 @@ from pathlib import Path
 from typing import Any
 
 L = Path.home() / ".litmus"
-UNITS = ["litmus-validator"] + [f"litmus-miner@{i}" for i in range(1, 6)]
+ROLE = (
+    (L / "role").read_text().strip() if (L / "role").exists() else "all"
+)  # see services.sh: validator, miners or all
+UNITS = (["litmus-validator"] if ROLE != "miners" else []) + (
+    [f"litmus-miner@{i}" for i in range(1, 6)] if ROLE != "validator" else []
+)
 EPOCH_S = 360 * 12  # tempo 360 blocks x 12 s
 ERROR_WORDS = ("Traceback", "failed", "Error")  # never plain "audit": "audited 5" is normal
 
@@ -28,13 +33,16 @@ def analyze(
     active: dict[str, str],
     logs: dict[str, list[str]],
     free_gb: float,
+    check_store: bool = True,
 ) -> tuple[list[tuple[str, str, str]], list[str]]:
     """Returns (checks, per-miner lines). Pure, so it is testable without a VPS."""
     out: list[tuple[str, str, str]] = []
     down = [u for u, s in active.items() if s != "active"]
     out.append(("services", "FAIL" if down else "OK", f"down: {down}" if down else "all active"))
     lines: list[str] = []
-    if not db.exists():
+    if not check_store:
+        pass  # miner machine: the validator's store lives on the other machine
+    elif not db.exists():
         out.append(
             ("validator store", "WARN", "no epochs yet (first one starts at the next epoch)")
         )
@@ -123,6 +131,7 @@ def main() -> None:
         _active(),
         _logs(),
         shutil.disk_usage(Path.home()).free / 1024**3,
+        check_store=ROLE != "miners",
     )
     for name, status, detail in checks:
         print(f"{status:4s} {name}: {detail}")

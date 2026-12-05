@@ -43,7 +43,11 @@ def software() -> None:
 
 def models() -> None:
     d = Path(os.environ.get("LITMUS_MODELS_DIR", ROOT / "models"))
+    role_file = Path.home() / ".litmus" / "role"
+    miners_only = role_file.exists() and role_file.read_text().strip() == "miners"
     for f, size in MODELS.items():
+        if miners_only and "fp16" in f:
+            continue  # only the validator builds secret quant mixes from FP16
         p = d / f
         ok = p.exists() and p.stat().st_size == size
         check(f"model {f}", "OK" if ok else "FAIL", "" if ok else "missing or wrong size")

@@ -77,3 +77,10 @@ def test_normal_log_lines_are_not_errors(tmp_path: Path) -> None:
     logs = {"litmus-validator": ["epoch 720 done: audited 5, skills ...", "DRY RUN: would set"]}
     checks, _ = mod.analyze(db, {}, time.time(), up, logs, 50.0)
     assert _status(checks, "errors in last 2 h of logs") == "OK"
+
+
+def test_miner_machine_skips_the_validator_store(tmp_path: Path) -> None:
+    up = {f"litmus-miner@{i}": "active" for i in range(1, 6)}
+    checks, lines = mod.analyze(tmp_path / "none.sqlite", {}, time.time(), up, {}, 50.0, False)
+    assert [n for n, _, _ in checks] == ["services", "errors in last 2 h of logs", "free disk"]
+    assert all(s == "OK" for _, s, _ in checks) and lines == []

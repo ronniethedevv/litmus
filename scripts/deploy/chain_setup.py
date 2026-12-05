@@ -11,6 +11,13 @@ Steps, in order:
   serve       publish the validator gateway and the miners' ip:port on chain
   status      show what is registered, served and permitted (read-only)
   all         register, stake, serve, status (after create and start)
+  names       (validator machine) paste the miner machine's address list so reports show
+              miner1..miner5 by name
+
+Two-machine setup: write the machine's role once, `echo validator > ~/.litmus/role` or
+`echo miners > ~/.litmus/role`. Each step then only touches that machine's own neurons
+(validator: create, start, the validator hotkey and its stake; miners: miner1..miner5).
+Without a role file, one machine does everything.
 
 --dry-run previews every transaction with btcli's own --dry-run (nothing is sent).
 The coldkey password comes from ~/.litmus/coldkey.pw (scripts/deploy/wallets.sh).
@@ -34,6 +41,20 @@ NETUID_FILE = HOME / "netuid"
 VALIDATOR_PORT = 8100
 MINERS = {f"miner{i}": 8090 + i for i in range(1, 6)}  # miner1 -> 8091 ... miner5 -> 8095
 NEURONS = ["validator", *MINERS]
+ROLE_FILE = HOME / "role"
+
+
+def role() -> str:
+    r = os.environ.get("LITMUS_ROLE") or (
+        ROLE_FILE.read_text().strip() if ROLE_FILE.exists() else "all"
+    )
+    if r not in ("all", "validator", "miners"):
+        sys.exit(f"unknown role {r!r} in {ROLE_FILE}: use validator, miners or all")
+    return r
+
+
+def my_neurons() -> list[str]:
+    return {"all": NEURONS, "validator": ["validator"], "miners": list(MINERS)}[role()]
 
 
 def btcli(*args: str, dry: bool, password: bool = True, tx: bool = True) -> dict | list | None:
@@ -147,7 +168,7 @@ def registered(c, n: int) -> dict[str, int]:
 def step_register(dry: bool) -> None:
     n, c = netuid(), client()
     reg = registered(c, n)
-    for hk in NEURONS:
+    for hk in my_neurons():
         ss = wallet(hk).hotkey.ss58_address
         if ss in reg:
             print(f"{hk}: already uid {reg[ss]}")
@@ -156,6 +177,9 @@ def step_register(dry: bool) -> None:
 
 
 def step_stake(dry: bool, amount: float) -> None:
+    if role() == "miners":
+        print("stake: skipped (miner machine; the validator machine stakes)")
+        return
     n = netuid()
     btcli(
         "stake",
@@ -172,7 +196,8 @@ def step_stake(dry: bool, amount: float) -> None:
 
 def step_serve(dry: bool) -> None:
     n, ip = netuid(), public_ip()
-    for hk, port in [("validator", VALIDATOR_PORT), *MINERS.items()]:
+    ports = {"validator": VALIDATOR_PORT, **MINERS}
+    for hk, port in [(h, ports[h]) for h in my_neurons()]:
         btcli(
             "tx",
             "serve-axon",
@@ -192,7 +217,12 @@ def step_serve(dry: bool) -> None:
 def step_status() -> None:
     n = netuid()
     mg = metagraph(n)
-    names = {wallet(h).hotkey.ss58_address: h for h in ["default", *NEURONS]}
+    names = {wallet(h).hotkey.ss58_address: h for h in ["default", *my_neurons()]}
+    addr = HOME / "addresses.json"
+    if addr.exists():  # includes the other machine's neurons after `names`
+        for k, v in json.loads(addr.read_text()).items():
+            if k in NEURONS and v not in names:
+                names[v] = k
     c = client()
     print(f"NetUID {n}, owner hotkey {mg.owner_hotkey}, block {c.block}")
     print(f"{'name':10s} {'uid':>4s} {'permit':>6s} {'axon':22s} hotkey")
@@ -204,19 +234,44 @@ def step_status() -> None:
             f"{name:10s} {int(x.uid):4d} {bool(x.validator_permit)!s:>6s} "
             f"{x.axon or '-'!s:22s} {x.hotkey}"
         )
-    missing = [h for h in NEURONS if h not in seen]
+    # the validator machine expects all six once `names` added the partner's miners
+    expected = NEURONS if role() in ("all", "validator") and addr.exists() else my_neurons()
+    missing = [h for h in expected if h not in seen]
     print("not registered yet:", missing or "none")
+
+
+def step_names() -> None:
+    """Merge the miner machine's addresses (the JSON its wallets.sh printed to
+    ~/.litmus/addresses.json) into this machine's list, miner1..miner5 only."""
+    print("Paste the miner machine's addresses.json (one line or several), then press Enter")
+    print("on an empty line:")
+    lines = []
+    while (line := input()).strip():
+        lines.append(line)
+    theirs = json.loads("\n".join(lines))
+    addr = HOME / "addresses.json"
+    mine = json.loads(addr.read_text()) if addr.exists() else {}
+    for k in MINERS:
+        v = str(theirs.get(k, ""))
+        if not (v.startswith("5") and len(v) == 48):
+            sys.exit(f"{k}: missing or not an ss58 address: {v!r}")
+        mine[k] = v
+    addr.write_text(json.dumps(mine, indent=2))
+    print("saved:", ", ".join(f"{k}={mine[k][:8]}…" for k in MINERS))
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
-        "step", choices=["create", "start", "register", "stake", "serve", "status", "all"]
+        "step",
+        choices=["create", "start", "register", "stake", "serve", "status", "all", "names"],
     )
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--stake-tao", type=float, default=2.0)
     a = ap.parse_args()
-    if not PW_FILE.exists() and not a.dry_run and a.step not in ("status", "serve"):
+    if a.step in ("create", "start") and role() == "miners":
+        sys.exit("create and start are done on the validator machine")
+    if not PW_FILE.exists() and not a.dry_run and a.step not in ("status", "serve", "names"):
         sys.exit(f"{PW_FILE} missing: run scripts/deploy/wallets.sh first")
     steps = {
         "create": lambda: step_create(a.dry_run),
@@ -225,6 +280,7 @@ def main() -> None:
         "stake": lambda: step_stake(a.dry_run, a.stake_tao),
         "serve": lambda: step_serve(a.dry_run),
         "status": step_status,
+        "names": step_names,
     }
     if a.step == "all":
         for s in ("register", "stake", "serve", "status"):
