@@ -24,6 +24,10 @@ on part of the traffic saves the seller money and is invisible from outside.
   inference stacks, and sometimes they simply ship bugs." For one model, "the most restrictive
   endpoints score half the reference or less" on a reasoning benchmark (Artificial Analysis,
   Endpoint Accuracy Index, 2026-08-04).
+- Changing a model's behaviour is cheap. Hosting platforms openly sell modified versions of open
+  models, e.g. a "rank-1 refusal-direction adapter on the official weights" sold under its own
+  "Uncensored" name (phala.com, 2026-12). That one is disclosed; the same kind of change made
+  silently, under the original model's name, is what Litmus's perturbed decoys represent.
 - Software-only auditing of uncooperative providers is hard, and the strongest defenses need
   the provider's cooperation (Cai et al., arXiv 2504.04715). Litmus targets the providers that
   won't cooperate.
