@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;background:#0f1419;color:#e8edf2;font-family:"DejaVu Sans",Arial,sans-serif;overflow:hidden}
+.s{display:none;width:1920px;height:1080px;padding:110px 140px;position:relative}
+.s.on{display:block}
+.k{color:#5eead4;font-size:30px;letter-spacing:4px;text-transform:uppercase;margin-bottom:30px}
+h1{font-size:96px;line-height:1.1;margin-bottom:40px}
+h2{font-size:68px;line-height:1.15;margin-bottom:50px}
+p,li{font-size:42px;line-height:1.45;color:#c5ced8}
+ul{padding-left:50px}li{margin-bottom:22px}
+b{color:#fff}.a{color:#5eead4}.r{color:#fca5a5}
+.foot{position:absolute;bottom:60px;left:140px;right:140px;font-size:26px;color:#7b8794;display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;margin-bottom:22px;font-size:34px}
+.row .n{width:620px;color:#c5ced8}.row .bar{height:46px;background:#5eead4;border-radius:0 6px 6px 0;margin-right:20px}
+.row .z{background:#fca5a5}.row .v{color:#fff;font-weight:bold}
+.box{display:flex;gap:40px;margin-top:20px}.c{flex:1;background:#1a222b;border-radius:16px;padding:40px}
+.c h3{font-size:40px;margin-bottom:18px;color:#5eead4}.c p{font-size:34px}
+</style></head><body>
+<div class="s"><div class="k">Bittensor subnet · Track 1</div><h1>Litmus</h1><h2 style="color:#c5ced8;font-weight:normal">Is your AI API serving the model<br>you are paying for?</h2><p>A decentralized network of auditors that checks.</p></div>
+
+<div class="s"><div class="k">The problem</div><h2>You can't see behind an AI API</h2><ul>
+<li>A provider can quietly serve a <b>cheaper, quantized or swapped</b> model and still charge for the real one.</li>
+<li>Some only behave honestly when they detect a test.</li>
+<li>Gao et al. (ICLR 2025): <b class="r">11 of 31</b> endpoints tested served something other than the model they claimed.</li></ul>
+<div class="foot"><span>Source: Gao et al., "Model Equality Testing", ICLR 2025 (arXiv 2410.20247)</span></div></div>
+
+<div class="s"><div class="k">How it works</div><h2>Auditors are tested with secret decoys</h2>
+<div class="box"><div class="c"><h3>1 · Decoys</h3><p>The validator runs hidden endpoints. Some honest, some substituted. Only it knows which.</p></div>
+<div class="c"><h3>2 · Audit</h3><p>Miners query their assigned endpoints and return a verdict with a probability.</p></div>
+<div class="c"><h3>3 · Score</h3><p>Verdicts on decoys are scored against the truth. Weights go to proven detection skill.</p></div></div>
+<p style="margin-top:50px">Real endpoints are mixed in and look the same. Their audits become <b>public trust scores</b>.</p></div>
+
+<div class="s"><div class="k">Simulation results · weight per hotkey</div><h2 style="margin-bottom:40px">Honest auditors earn. Gamers earn nothing.</h2>
+<div class="row"><span class="n">Honest auditor</span><span class="bar" style="width:714px"></span><span class="v">23.8%</span></div>
+<div class="row"><span class="n">Paced repeated prompts</span><span class="bar" style="width:642px"></span><span class="v">21.4%</span></div>
+<div class="row"><span class="n">Likelihood + timing hybrid</span><span class="bar" style="width:192px"></span><span class="v">6.4%</span></div>
+<div class="row"><span class="n">Naive repeats (trips evader)</span><span class="bar z" style="width:24px"></span><span class="v">0.8%</span></div>
+<div class="row"><span class="n">Lazy, random, copier, timing</span><span class="bar z" style="width:6px"></span><span class="v">0.0%</span></div>
+<div class="foot"><span>10 independent 50-epoch seeds. Full table with 95% intervals in the repo README.</span></div></div>
+
+<div class="s"><div class="k">Attack resistance</div><h2>Built to be hard to game</h2><ul>
+<li><b>Sybils:</b> 3 hotkeys earn the same per hotkey as one (+1.0 pts, 95% CI −1.9 to +3.9).</li>
+<li><b>Collusion:</b> pooling samples gains nothing (+0.004 skill, CI −0.039 to +0.048).</li>
+<li><b>Copying, guessing, laziness:</b> zero weight.</li>
+<li><b>Verifiable:</b> epoch secrets are committed on-chain first, so anyone can re-check every score.</li></ul></div>
+
+<div class="s"><div class="k">Built for Bittensor v11</div><h2>Native v11, no legacy Axon/Dendrite</h2><ul>
+<li>FastAPI miners, signed requests with <b>btauth/1</b></li>
+<li>On-chain commitments (optional drand timelock), <b>SetWeights</b> intents</li>
+<li>Runs on CPU with small open models</li>
+<li>One-command verification of any epoch from chain data</li></ul></div>
+
+<div class="s"><div class="k">Who it's for</div><h2>A trust layer for AI inference</h2><ul>
+<li><b>Model makers</b> whose reputation suffers when resellers serve bad copies</li>
+<li><b>Teams buying AI APIs</b> who need proof they get what they pay for</li>
+<li><b>Routers and marketplaces</b> that rank providers</li></ul>
+<p style="margin-top:30px">Next: 72-hour live run on Bittensor testnet, then pilots on real providers.</p></div>
+
+<div class="s"><div class="k">Litmus</div><h1>Trust, but verify.</h1><p style="font-size:48px">github.com/ronniethedevv/litmus</p>
+<p style="margin-top:30px">Open source · MIT license</p></div>
+<script>const i=+location.hash.slice(1);document.querySelectorAll('.s')[i].classList.add('on')</script>
+</body></html>

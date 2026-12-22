@@ -1,5 +1,8 @@
 # Litmus VPS setup (testnet)
 
+> Two people, two servers? See `docs/SETUP_GUIDE_VALIDATOR.md` and `docs/SETUP_GUIDE_MINERS.md`:
+> write `validator` or `miners` to `~/.litmus/role` and each script only does that machine's part.
+
 Follow this from your phone over SSH. Each grey block is one copy-paste.
 **Testnet only:** never use a mainnet mnemonic or mainnet TAO on this machine.
 

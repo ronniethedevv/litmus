@@ -1,5 +1,9 @@
 # Your setup guide: everything you do yourself, in order
 
+> **Working with a partner?** Use the two-person guides instead: you run the validator
+> (`docs/SETUP_GUIDE_VALIDATOR.md`), your partner runs the miners on his own server
+> (`docs/SETUP_GUIDE_MINERS.md`). Same total cost, split in half.
+
 This guide covers every step only you can do: accounts, payments, the server, the wallet and the
 live run. It assumes no technical background. Each grey box is one copy-paste. Do the parts in
 order: some steps take days of waiting, and the order keeps that wait as short as possible.
