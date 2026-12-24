@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
 # Create the Litmus TESTNET wallet on the VPS (P3-T01). Safe to re-run: existing keys are kept.
 #   bash scripts/deploy/wallets.sh
-# One encrypted coldkey (wallet "litmus-owner") with 7 hotkeys:
-#   default = subnet owner, validator, miner1..miner5
-# The coldkey password is also saved to ~/.litmus/coldkey.pw (mode 600) so the validator can
-# publish its on-chain commitments unattended (SetChannelCommitment is signed by the coldkey).
+# Two encrypted coldkeys, same password:
+#   wallet "litmus-owner":  hotkeys default (= subnet owner) and validator
+#   wallet "litmus-miners": hotkeys miner1..miner5
+# The miners sit under their own coldkey because the chain may treat hotkeys owned by the
+# subnet owner's coldkey as owner hotkeys and withhold their miner emission.
+# The password is also saved to ~/.litmus/coldkey.pw (mode 600) so the validator can publish
+# its on-chain commitments unattended (SetChannelCommitment is signed by the coldkey).
+# Works anywhere bittensor is installed (a GitHub Codespace before the VPS exists, or the VPS).
 # TESTNET ONLY: never put mainnet funds on these keys or reuse a mainnet mnemonic here.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # shellcheck disable=SC1091
 source .venv/bin/activate
 W="${LITMUS_WALLET:-litmus-owner}"
+MW="${LITMUS_MINER_WALLET:-litmus-miners}"
 WPATH="${BT_WALLET_PATH:-$HOME/.bittensor/wallets}"
-HOTKEYS=(validator miner1 miner2 miner3 miner4 miner5)
+MINERS=(miner1 miner2 miner3 miner4 miner5)
 SECRETS="$HOME/.litmus"
 
 echo "Wallet '$W' in $WPATH (testnet only)."
@@ -26,15 +31,14 @@ else
   read -r -p "Press Enter when ready... " _
   btcli wallet create -w "$W" -H default
 fi
-for hk in "${HOTKEYS[@]}"; do
-  if [ -f "$WPATH/$W/hotkeys/$hk" ]; then
-    echo "hotkey $hk exists: keeping it"
+newhk() {  # wallet hotkey
+  if [ -f "$WPATH/$1/hotkeys/$2" ]; then
+    echo "hotkey $1/$2 exists: keeping it"
   else
-    btcli wallet new-hotkey -w "$W" -H "$hk"
+    btcli wallet new-hotkey -w "$1" -H "$2"
   fi
-done
-echo "(Hotkey mnemonics are less critical on testnet, but keep them if you can: a lost hotkey"
-echo " means registering a new one.)"
+}
+newhk "$W" validator
 
 mkdir -p "$SECRETS"; chmod 700 "$SECRETS"
 if [ -f "$SECRETS/coldkey.pw" ]; then
@@ -50,27 +54,51 @@ else
 fi
 chmod 600 "$SECRETS/coldkey.pw"
 
-python - "$W" "$WPATH" "$SECRETS" "${HOTKEYS[@]}" <<'PY'
+if [ -f "$WPATH/$MW/coldkeypub.txt" ]; then
+  echo "miners coldkey exists: keeping it"
+else
+  echo
+  echo ">>> Now the miners' wallet (a second coldkey, so the chain treats them as independent"
+  echo ">>> miners). When asked for a password, type THE SAME wallet password as before."
+  echo ">>> It prints another mnemonic: writing it down is optional (this wallet only ever holds"
+  echo ">>> a little test TAO for the miners' registrations)."
+  read -r -p "Press Enter when ready... " _
+  btcli wallet create -w "$MW" -H miner1
+fi
+for hk in "${MINERS[@]}"; do newhk "$MW" "$hk"; done
+echo "(Hotkey mnemonics are less critical on testnet, but keep them if you can: a lost hotkey"
+echo " means registering a new one.)"
+
+python - "$W" "$MW" "$WPATH" "$SECRETS" "${MINERS[@]}" <<'PY'
 import json, sys
 from pathlib import Path
 import bittensor as bt
 
-name, path, secrets, *hotkeys = sys.argv[1:]
+name, mname, path, secrets, *miners = sys.argv[1:]
 pw = (Path(secrets) / "coldkey.pw").read_text().strip()
 w = bt.Wallet(name, "default", path)
-try:
-    w.get_coldkey(password=pw)
-except Exception as e:  # noqa: BLE001
-    (Path(secrets) / "coldkey.pw").unlink()
-    sys.exit(f"the saved password doesn't unlock the coldkey ({type(e).__name__}); "
-             "password file removed, run this script again")
-addrs = {"coldkey": w.coldkeypub.ss58_address, "owner": w.hotkey.ss58_address}
-for hk in hotkeys:
-    addrs[hk] = bt.Wallet(name, hk, path).hotkey.ss58_address
+mw = bt.Wallet(mname, "miner1", path)
+for label, wal in (("owner", w), ("miners", mw)):
+    try:
+        wal.get_coldkey(password=pw)
+    except Exception as e:  # noqa: BLE001
+        if label == "owner":
+            (Path(secrets) / "coldkey.pw").unlink()
+            sys.exit(f"the saved password doesn't unlock the coldkey ({type(e).__name__}); "
+                     "password file removed, run this script again")
+        sys.exit(f"the saved password doesn't unlock the miners' coldkey ({type(e).__name__})")
+addrs = {
+    "coldkey": w.coldkeypub.ss58_address,
+    "miners_coldkey": mw.coldkeypub.ss58_address,
+    "owner": w.hotkey.ss58_address,
+    "validator": bt.Wallet(name, "validator", path).hotkey.ss58_address,
+}
+for hk in miners:
+    addrs[hk] = bt.Wallet(mname, hk, path).hotkey.ss58_address
 (Path(secrets) / "addresses.json").write_text(json.dumps(addrs, indent=2))  # public keys only
-print("\nPassword check: OK (unlocks the coldkey)\n")
+print("\nPassword check: OK (unlocks both coldkeys)\n")
 for k, v in addrs.items():
-    print(f"  {k:10s} {v}")
+    print(f"  {k:14s} {v}")
 PY
 
 COLD=$(python -c "import json,os;print(json.load(open(os.path.expanduser('~/.litmus/addresses.json')))['coldkey'])")

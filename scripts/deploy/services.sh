@@ -14,6 +14,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 L="$HOME/.litmus"
 W="${LITMUS_WALLET:-litmus-owner}"
+MW="${LITMUS_MINER_WALLET:-litmus-miners}"  # the miners' own coldkey (scripts/deploy/wallets.sh)
 ROLE="${LITMUS_ROLE:-$(cat "$L/role" 2>/dev/null || echo all)}"
 case "$ROLE" in all|validator|miners) ;; *) echo "unknown role '$ROLE' in $L/role" >&2; exit 1 ;; esac
 WANT_V=0; WANT_M=0
@@ -98,7 +99,7 @@ WorkingDirectory=$REPO
 EnvironmentFile=$L/common.env
 EnvironmentFile=$L/miner%i.env
 Environment=PYTHONUNBUFFERED=1
-ExecStart=$REPO/.venv/bin/python -m litmus.apps.miner --signer $W/miner%i --chain test --netuid \${NETUID} --port \${PORT} --strategy \${STRATEGY} --engine \${ENGINE} --cache \${CACHE}
+ExecStart=$REPO/.venv/bin/python -m litmus.apps.miner --signer $MW/miner%i --chain test --netuid \${NETUID} --port \${PORT} --strategy \${STRATEGY} --engine \${ENGINE} --cache \${CACHE}
 Restart=always
 RestartSec=30
 

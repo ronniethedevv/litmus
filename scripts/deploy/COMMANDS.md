@@ -21,6 +21,11 @@ Every command takes `-n test` (or `--network test`; env `BT_NETWORK=test`) and `
 | Balance | `btcli wallet balance -w litmus-owner -n test` | verified via --help |
 | All wallets | `btcli wallet balance --all -n test` | verified via --help |
 | Transfer TAO | `btcli wallet transfer -w litmus-owner -n test` | verified via --help |
+| Miners' coldkey (separate from the owner's) | `btcli wallet create -w litmus-miners -H miner1` | ran 2026-12-24 with a throwaway test key |
+| Fund the miners' coldkey | `btcli wallet transfer --dest <miners coldkey> --amount-tao 0.1 -w litmus-owner -n test` | `--dry-run` accepted on testnet 2026-12-24 |
+
+Note (2026-12-24): `btcli wallet create --wallet-password-file` still prompts for the new key's
+encryption password; the file only unlocks existing keys.
 
 ## Costs
 | Purpose | Command | Status |

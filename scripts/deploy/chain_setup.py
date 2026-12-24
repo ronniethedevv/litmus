@@ -6,11 +6,19 @@ Steps, in order:
   create      create the subnet (owner = hotkey "default"); records the NetUID in
               ~/.litmus/netuid
   start       activate emissions (start call; only once the chain allows it, can't be undone)
-  register    burn-register the validator and miner1..miner5 hotkeys
+  fund        send a little test TAO from the owner's coldkey to the miners' coldkey (it pays
+              their registrations)
+  register    burn-register the validator and miner1..miner5 hotkeys (funds the miners'
+              coldkey first if needed)
   stake       stake TAO on the validator hotkey (validator permit)
   serve       publish the validator gateway and the miners' ip:port on chain
   status      show what is registered, served and permitted (read-only)
   all         register, stake, serve, status (after create and start)
+
+Wallets (scripts/deploy/wallets.sh): "litmus-owner" holds the owner and validator hotkeys,
+"litmus-miners" holds miner1..miner5. Separate coldkeys, because the chain may treat hotkeys
+owned by the subnet owner's coldkey as owner hotkeys and withhold their miner emission.
+Everything except serve works before the VPS exists (for example in a GitHub Codespace).
   names       (validator machine) paste the miner machine's address list so reports show
               miner1..miner5 by name
 
@@ -36,6 +44,8 @@ from pathlib import Path
 NETWORK = "test"
 HOME = Path.home() / ".litmus"
 WALLET = os.environ.get("LITMUS_WALLET", "litmus-owner")
+MINER_WALLET = os.environ.get("LITMUS_MINER_WALLET", "litmus-miners")
+FUND_TAO = 0.1  # 5 registrations at the current τ0.0005 burn, with a wide margin
 PW_FILE = HOME / "coldkey.pw"
 NETUID_FILE = HOME / "netuid"
 VALIDATOR_PORT = 8100
@@ -57,8 +67,14 @@ def my_neurons() -> list[str]:
     return {"all": NEURONS, "validator": ["validator"], "miners": list(MINERS)}[role()]
 
 
-def btcli(*args: str, dry: bool, password: bool = True, tx: bool = True) -> dict | list | None:
-    cmd = ["btcli", *args, "-w", WALLET, "-n", NETWORK, "--json"]
+def wallet_name(hotkey: str) -> str:
+    return MINER_WALLET if hotkey in MINERS else WALLET
+
+
+def btcli(
+    *args: str, dry: bool, password: bool = True, tx: bool = True, w: str = WALLET
+) -> dict | list | None:
+    cmd = ["btcli", *args, "-w", w, "-n", NETWORK, "--json"]
     if tx:
         cmd.append("-y")  # transactions only; read commands reject it
     if password and PW_FILE.exists():
@@ -88,7 +104,7 @@ def client():
 def wallet(hotkey: str):
     import bittensor as bt
 
-    return bt.Wallet(WALLET, hotkey)
+    return bt.Wallet(wallet_name(hotkey), hotkey)
 
 
 def metagraph(n: int):
@@ -165,15 +181,35 @@ def registered(c, n: int) -> dict[str, int]:
     return {str(x.hotkey): int(x.uid) for x in c.read("neurons", netuid=n)}
 
 
+def step_fund(dry: bool, amount: float = FUND_TAO) -> None:
+    """Top up the miners' coldkey from the owner's when it can't pay 5 registrations."""
+    if role() == "miners":
+        print("fund: skipped (miner machine; this coldkey is funded by its owner)")
+        return
+    c = client()
+    dest = wallet("miner1").coldkeypub.ss58_address
+    have = float(c.read("balance", coldkey_ss58=dest).tao)
+    burn = float(c.read("burn", netuid=netuid()).tao) if NETUID_FILE.exists() else 0.0005
+    need = 5 * burn * 2  # two attempts' worth: the burn rises after each registration
+    print(f"miners' coldkey {dest}: τ{have:.4f} (registration burn now τ{burn:.4f})")
+    if have >= need:
+        print("fund: enough already")
+        return
+    btcli("wallet", "transfer", "--dest", dest, "--amount-tao", str(max(amount, need)), dry=dry)
+
+
 def step_register(dry: bool) -> None:
     n, c = netuid(), client()
     reg = registered(c, n)
+    todo = [hk for hk in my_neurons() if wallet(hk).hotkey.ss58_address not in reg]
+    if any(hk in MINERS for hk in todo):
+        step_fund(dry)
     for hk in my_neurons():
         ss = wallet(hk).hotkey.ss58_address
         if ss in reg:
             print(f"{hk}: already uid {reg[ss]}")
             continue
-        btcli("subnets", "register", "--netuid", str(n), "-H", hk, dry=dry)
+        btcli("subnets", "register", "--netuid", str(n), "-H", hk, dry=dry, w=wallet_name(hk))
 
 
 def step_stake(dry: bool, amount: float) -> None:
@@ -211,6 +247,7 @@ def step_serve(dry: bool) -> None:
             hk,
             dry=dry,
             password=False,
+            w=wallet_name(hk),
         )
 
 
@@ -264,7 +301,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument(
         "step",
-        choices=["create", "start", "register", "stake", "serve", "status", "all", "names"],
+        choices=["create", "start", "fund", "register", "stake", "serve", "status", "all", "names"],
     )
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--stake-tao", type=float, default=2.0)
@@ -276,6 +313,7 @@ def main() -> None:
     steps = {
         "create": lambda: step_create(a.dry_run),
         "start": lambda: step_start(a.dry_run),
+        "fund": lambda: step_fund(a.dry_run),
         "register": lambda: step_register(a.dry_run),
         "stake": lambda: step_stake(a.dry_run, a.stake_tao),
         "serve": lambda: step_serve(a.dry_run),

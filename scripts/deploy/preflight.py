@@ -22,7 +22,9 @@ MODELS = {
     "qwen2.5-0.5b-instruct-q8_0.gguf": 675710816,
     "qwen2.5-0.5b-instruct-fp16.gguf": 1266425696,
 }
-HOTKEYS = ("default", "validator", "miner1", "miner2", "miner3", "miner4", "miner5")
+HOTKEYS = ("default", "validator")  # in the owner's wallet
+MINER_HOTKEYS = ("miner1", "miner2", "miner3", "miner4", "miner5")  # in the miners' wallet
+MINER_WALLET = os.environ.get("LITMUS_MINER_WALLET", "litmus-miners")
 results: list[tuple[str, str, str]] = []
 
 
@@ -80,11 +82,14 @@ def wallet(name: str) -> str | None:
     import bittensor as bt
 
     path = Path(os.environ.get("BT_WALLET_PATH", Path.home() / ".bittensor" / "wallets"))
-    missing = [h for h in HOTKEYS if not (path / name / "hotkeys" / h).exists()]
-    if not (path / name / "coldkeypub.txt").exists():
-        check("wallet", "FAIL", f"no coldkey '{name}' (run scripts/deploy/wallets.sh)")
-        return None
-    check("hotkeys", "FAIL" if missing else "OK", f"missing: {missing}" if missing else "7/7")
+    keys = [(name, h) for h in HOTKEYS] + [(MINER_WALLET, h) for h in MINER_HOTKEYS]
+    missing = [f"{w}/{h}" for w, h in keys if not (path / w / "hotkeys" / h).exists()]
+    for w in (name, MINER_WALLET):
+        if not (path / w / "coldkeypub.txt").exists():
+            check("wallet", "FAIL", f"no coldkey '{w}' (run scripts/deploy/wallets.sh)")
+            return None
+    n = len(keys)
+    check("hotkeys", "FAIL" if missing else "OK", f"missing: {missing}" if missing else f"{n}/{n}")
     pw = Path.home() / ".litmus" / "coldkey.pw"
     if not pw.exists():
         check("coldkey password file", "FAIL", "missing (run scripts/deploy/wallets.sh)")
@@ -92,10 +97,11 @@ def wallet(name: str) -> str | None:
         mode = pw.stat().st_mode & 0o777
         check("password file permissions", "OK" if mode == 0o600 else "FAIL", oct(mode))
         try:
-            bt.Wallet(name, "default", str(path)).get_coldkey(password=pw.read_text().strip())
-            check("password unlocks coldkey", "OK")
+            for w, h in ((name, "default"), (MINER_WALLET, "miner1")):
+                bt.Wallet(w, h, str(path)).get_coldkey(password=pw.read_text().strip())
+            check("password unlocks both coldkeys", "OK")
         except Exception as e:
-            check("password unlocks coldkey", "FAIL", type(e).__name__)
+            check("password unlocks both coldkeys", "FAIL", type(e).__name__)
     return str(bt.Wallet(name, "default", str(path)).coldkeypub.ss58_address)
 
 
