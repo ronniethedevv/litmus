@@ -1,5 +1,9 @@
 # Two-person setup — Part A: the validator side (Ronnie)
 
+> **Not in use (2026-12-24).** Ronnie runs everything on one server now; follow
+> `docs/SETUP_GUIDE.md`. This guide also predates the miners' separate wallet, so its wallet
+> steps are out of date.
+
 Two people, two servers: **you run the validator**, your partner runs the five miners on his own
 server with his own wallet. That's how a real subnet works (validator and miners on different
 machines, owned by different people), and nobody ever shares a password or key.

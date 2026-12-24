@@ -37,9 +37,16 @@ What happens:
 2. You choose a password and type it twice. Then the script asks for it **once more** and saves
    it to `~/.litmus/coldkey.pw` (only your user can read it). The validator needs it to publish
    its commitments without you typing it.
-3. It creates 6 more hotkeys (validator, miner1–5) and prints their mnemonics. On testnet these
-   matter less; keep them if you can.
+3. It creates the validator hotkey, then a **second coldkey, `litmus-miners`**, holding
+   miner1–5 (type the same password for it). The miners sit under their own coldkey because the
+   chain may treat hotkeys owned by the subnet owner's coldkey as owner hotkeys and withhold
+   their miner emission. Hotkey mnemonics matter less on testnet; keep them if you can.
 4. It prints your addresses and a message to ask for test TAO.
+
+Steps 3 to 6 of this file (wallet, TAO, subnet creation, registration, stake) don't need the
+VPS: `docs/SETUP_GUIDE.md` runs them in a free GitHub Codespace first, then copies the wallet to
+the VPS with `scp` and runs only `serve` there. `chain_setup.py register` moves τ0.1 from
+`litmus-owner` to `litmus-miners` first (step `fund`) so the miners' coldkey can pay their burns.
 
 Re-running is safe: existing keys are never overwritten.
 

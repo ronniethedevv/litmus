@@ -1,5 +1,9 @@
 # Two-person setup — Part B: the miner side (partner)
 
+> **Not in use (2026-12-24).** Ronnie runs everything on one server now; follow
+> `docs/SETUP_GUIDE.md`. This guide also predates the miners' separate wallet, so its wallet
+> steps are out of date.
+
 You run the subnet's five **miners** (the auditors) on your own server, with your own wallet.
 Ronnie runs the validator on his. Neither of you ever shares a password or key.
 
