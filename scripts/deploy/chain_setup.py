@@ -182,6 +182,21 @@ def wait_for_slot() -> None:
         time.sleep(12 if left < 10 else 60)
 
 
+def owned_subnets(c, owner: str) -> list[int]:
+    """NetUIDs whose owner hotkey is ours, straight from chain storage (about 6 s)."""
+    import bittensor as bt
+
+    m = c.query_map(bt.storage.SubtensorModule.SubnetOwnerHotkey)
+    items = m.items() if hasattr(m, "items") else m
+    return sorted(int(n) for n, hk in items if str(hk) == owner)
+
+
+def record_netuid(n: int) -> None:
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    NETUID_FILE.write_text(f"{n}\n")
+    print(f"\nNetUID {n} (saved to {NETUID_FILE}). Record it in docs/PROGRESS.md.")
+
+
 def step_create(dry: bool, wait: bool = False) -> None:
     import time
 
@@ -190,6 +205,12 @@ def step_create(dry: bool, wait: bool = False) -> None:
     if NETUID_FILE.exists():
         n = netuid()
         print(f"already created: NetUID {n} (owner hotkey {owner_hotkey(c, n)})")
+        return
+    # safe to re-run after a lost connection: never create a second subnet
+    mine = owned_subnets(c, owner)
+    if mine:
+        print(f"this wallet already owns subnet(s) {mine}: not creating another")
+        record_netuid(mine[0])
         return
     while True:
         c = client()
@@ -200,7 +221,6 @@ def step_create(dry: bool, wait: bool = False) -> None:
             sys.exit("not enough test TAO yet")
         if wait and not dry:
             wait_for_slot()
-        before = {int(getattr(s, "netuid", s)) for s in c.read("subnets")}
         try:
             btcli("subnets", "create", "-H", "default", dry=dry)
             break
@@ -217,14 +237,10 @@ def step_create(dry: bool, wait: bool = False) -> None:
             time.sleep(12)
     if dry:
         return
-    c = client()
-    new = [int(getattr(s, "netuid", s)) for s in c.read("subnets")]
-    mine = [n for n in new if n not in before and owner_hotkey(c, n) == owner]
+    mine = owned_subnets(client(), owner)
     if len(mine) != 1:
-        sys.exit(f"couldn't identify the new subnet (candidates {mine}); check btcli output")
-    HOME.mkdir(mode=0o700, exist_ok=True)
-    NETUID_FILE.write_text(f"{mine[0]}\n")
-    print(f"\nNetUID {mine[0]} (saved to {NETUID_FILE}). Record it in docs/PROGRESS.md.")
+        sys.exit(f"couldn't identify the new subnet (owned: {mine}); check btcli output")
+    record_netuid(mine[0])
 
 
 def step_start(dry: bool) -> None:
