@@ -157,29 +157,86 @@ def next_subnet_slot(c) -> tuple[int, int]:
     return int(c.block), last + limit
 
 
-def wait_for_slot() -> None:
-    import time
+async def _aw(x):
+    import inspect
 
-    shown = -1
+    return await x if inspect.isawaitable(x) else x
+
+
+async def race_create(owner: str, cost: float) -> int:
+    """Wait for the next network-wide subnet slot and submit one block before it opens.
+
+    Every recent testnet subnet landed in the first block of its slot, so a submit that
+    starts after the slot opens loses. This keeps one connection open with the coldkey
+    unlocked (from the password file) and submits through the SDK when the chain is one
+    block before the slot, retrying every second until our subnet exists or another team
+    takes the slot (then it waits for the next one). Refused attempts are rejected before
+    inclusion and cost nothing. Returns the new NetUID.
+    """
+    import asyncio
+
+    import bittensor as bt
+
+    os.environ.setdefault("BT_WALLET_PASSWORD_FILE", str(PW_FILE))
+    w = bt.Wallet(WALLET, "default")
+    w.get_coldkey(password=PW_FILE.read_text().strip())  # fail now, not at the slot
+    sm = bt.storage.SubtensorModule
+    shown = None
     while True:
         try:
-            block, opens = next_subnet_slot(client())
-        except Exception as e:  # a dropped connection: try again
-            print(f"chain read failed ({type(e).__name__}); retrying", flush=True)
-            time.sleep(30)
-            continue
-        left = opens - block
-        if left <= 0:
-            return
-        minutes = left * 12 // 60
-        if minutes != shown:
-            print(
-                f"next subnet slot opens at block {opens}: {left} blocks, about "
-                f"{minutes} min. Waiting (keep this tab open)...",
-                flush=True,
-            )
-            shown = minutes
-        time.sleep(12 if left < 10 else 60)
+            async with bt.Subtensor(NETWORK) as c:
+                while True:
+                    m = await _aw(c.query_map(sm.SubnetOwnerHotkey))
+                    items = m.items() if hasattr(m, "items") else m
+                    mine = sorted(int(n) for n, hk in items if str(hk) == owner)
+                    if mine:
+                        return mine[0]
+                    last = int(await c.query(sm.LastRateLimitedBlock, ["NetworkLastRegistered"]))
+                    opens = last + int(await c.query(sm.NetworkRateLimit))
+                    block = int(await _aw(c.block()))
+                    left = opens - block
+                    if left > 1:
+                        minutes = left * 12 // 60
+                        if minutes != shown:
+                            print(
+                                f"next subnet slot opens at block {opens}: {left} blocks, "
+                                f"about {minutes} min. Waiting (keep this tab open)...",
+                                flush=True,
+                            )
+                            shown = minutes
+                        # wake two blocks early, then poll every second
+                        await asyncio.sleep(1 if left <= 3 else min(60, (left - 3) * 12))
+                        continue
+                    bal = float(
+                        (await c.read("balance", coldkey_ss58=w.coldkeypub.ss58_address)).tao
+                    )
+                    if bal < cost:
+                        sys.exit(f"not enough test TAO: τ{bal:.4f}, creation costs τ{cost:.4f}")
+                    print(f"block {block}, slot at {opens}: submitting", flush=True)
+                    r = await c.execute(
+                        bt.RegisterSubnet(),
+                        w,
+                        wait_for_inclusion=False,
+                        wait_for_finalization=False,
+                    )
+                    code = str(getattr(getattr(r, "error", None), "code", "") or "")
+                    if r.success:
+                        print(
+                            "accepted by the chain; checking whether we got the slot...", flush=True
+                        )
+                        await asyncio.sleep(15)
+                    elif "rate_limited" in code.lower():
+                        await asyncio.sleep(1)  # still early, or another team got it: re-check
+                    elif "insufficient_balance" in code.lower():
+                        sys.exit(f"refused: {r.message}")
+                    else:
+                        print(f"refused ({code}): {r.message}; retrying", flush=True)
+                        await asyncio.sleep(3)
+        except SystemExit:
+            raise
+        except Exception as e:  # dropped connection: reconnect and carry on
+            print(f"connection problem ({type(e).__name__}); reconnecting", flush=True)
+            await asyncio.sleep(5)
 
 
 def owned_subnets(c, owner: str) -> list[int]:
@@ -198,8 +255,6 @@ def record_netuid(n: int) -> None:
 
 
 def step_create(dry: bool, wait: bool = False) -> None:
-    import time
-
     c = client()
     owner = wallet("default").hotkey.ss58_address
     if NETUID_FILE.exists():
@@ -212,29 +267,30 @@ def step_create(dry: bool, wait: bool = False) -> None:
         print(f"this wallet already owns subnet(s) {mine}: not creating another")
         record_netuid(mine[0])
         return
-    while True:
-        c = client()
+    if wait and not dry:
+        import asyncio
+
         cost = float(c.read("subnet_registration_cost").tao)
         bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
         print(f"subnet creation now costs τ{cost:.4f}; coldkey balance τ{bal:.4f}")
-        if bal < cost and not dry:
+        if bal < cost:
             sys.exit("not enough test TAO yet")
-        if wait and not dry:
-            wait_for_slot()
-        try:
-            btcli("subnets", "create", "-H", "default", dry=dry)
-            break
-        except RateLimited:
-            block, opens = next_subnet_slot(client())
-            if not wait:
-                left = max(opens - block, 0)
-                sys.exit(
-                    f"the network-wide subnet slot is taken: the next one opens at block {opens} "
-                    f"(about {left * 12 // 60} min). Run again with --wait to submit the "
-                    "moment it opens."
-                )
-            print("another team took that slot; waiting for the next one", flush=True)
-            time.sleep(12)
+        record_netuid(asyncio.run(race_create(owner, cost)))
+        return
+    cost = float(c.read("subnet_registration_cost").tao)
+    bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
+    print(f"subnet creation now costs τ{cost:.4f}; coldkey balance τ{bal:.4f}")
+    if bal < cost and not dry:
+        sys.exit("not enough test TAO yet")
+    try:
+        btcli("subnets", "create", "-H", "default", dry=dry)
+    except RateLimited:
+        block, opens = next_subnet_slot(client())
+        sys.exit(
+            f"the network-wide subnet slot is taken: the next one opens at block {opens} "
+            f"(about {max(opens - block, 0) * 12 // 60} min). Run again with --wait: it "
+            "submits one block before the slot opens."
+        )
     if dry:
         return
     mine = owned_subnets(client(), owner)
