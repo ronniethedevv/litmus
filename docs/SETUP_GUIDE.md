@@ -147,8 +147,9 @@ python scripts/deploy/chain_setup.py create --dry-run
 python scripts/deploy/chain_setup.py create --wait
 ```
 Testnet allows only **one new subnet every 720 blocks (about 2.4 hours) across the whole
-network**, and every team races for it. `--wait` counts down to the next slot, submits the moment
-it opens, and keeps trying if another team gets that slot first. Keep the Codespace tab open
+network**, and every team races for it. Recent slots all went to whoever landed in the slot's very
+first block, so `--wait` counts down and submits **one block before** the slot opens, retrying
+every second, and keeps trying at the next slot if another team still gets in first. Keep the Codespace tab open
 while it waits (its countdown output keeps the Codespace awake). When it succeeds it prints
 the **NetUID**. **Send it to me.**
 
