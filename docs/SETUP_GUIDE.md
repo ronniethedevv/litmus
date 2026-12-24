@@ -144,9 +144,13 @@ source .venv/bin/activate
 python scripts/deploy/chain_setup.py create --dry-run
 ```
 ```bash
-python scripts/deploy/chain_setup.py create
+python scripts/deploy/chain_setup.py create --wait
 ```
-It prints the **NetUID**. **Send it to me.**
+Testnet allows only **one new subnet every 720 blocks (about 2.4 hours) across the whole
+network**, and every team races for it. `--wait` counts down to the next slot, submits the moment
+it opens, and keeps trying if another team gets that slot first. Keep the Codespace tab open
+while it waits (its countdown output keeps the Codespace awake). When it succeeds it prints
+the **NetUID**. **Send it to me.**
 
 **6.2 Activate it:**
 ```bash

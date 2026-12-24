@@ -4,7 +4,9 @@
 
 Steps, in order:
   create      create the subnet (owner = hotkey "default"); records the NetUID in
-              ~/.litmus/netuid
+              ~/.litmus/netuid. Testnet allows one new subnet per 720 blocks network-wide
+              (about 2.4 h); with --wait it counts down to the next slot, submits the moment
+              it opens, and keeps trying if another team takes that slot first
   start       activate emissions (start call; only once the chain allows it, can't be undone)
   fund        send a little test TAO from the owner's coldkey to the miners' coldkey (it pays
               their registrations)
@@ -67,6 +69,10 @@ def my_neurons() -> list[str]:
     return {"all": NEURONS, "validator": ["validator"], "miners": list(MINERS)}[role()]
 
 
+class RateLimited(Exception):
+    """The chain's rate limit refused the transaction (for create: the network-wide slot)."""
+
+
 def wallet_name(hotkey: str) -> str:
     return MINER_WALLET if hotkey in MINERS else WALLET
 
@@ -89,6 +95,8 @@ def btcli(
     except json.JSONDecodeError:
         data = None
     if r.returncode != 0:
+        if isinstance(data, dict) and (data.get("error") or {}).get("code") == "rate_limited":
+            raise RateLimited(out)
         sys.exit(f"btcli failed ({r.returncode}):\n{out}\n{r.stderr.strip()}")
     if isinstance(data, dict) and data.get("violations"):
         sys.exit(f"btcli refused: {data['violations']}")
@@ -139,20 +147,74 @@ def public_ip() -> str:
     return ip
 
 
-def step_create(dry: bool) -> None:
+def next_subnet_slot(c) -> tuple[int, int]:
+    """(current block, first block at which a new subnet may be registered)."""
+    import bittensor as bt
+
+    sm = bt.storage.SubtensorModule
+    last = int(c.query(sm.LastRateLimitedBlock, ["NetworkLastRegistered"]) or 0)
+    limit = int(c.query(sm.NetworkRateLimit) or 0)
+    return int(c.block), last + limit
+
+
+def wait_for_slot() -> None:
+    import time
+
+    shown = -1
+    while True:
+        try:
+            block, opens = next_subnet_slot(client())
+        except Exception as e:  # a dropped connection: try again
+            print(f"chain read failed ({type(e).__name__}); retrying", flush=True)
+            time.sleep(30)
+            continue
+        left = opens - block
+        if left <= 0:
+            return
+        minutes = left * 12 // 60
+        if minutes != shown:
+            print(
+                f"next subnet slot opens at block {opens}: {left} blocks, about "
+                f"{minutes} min. Waiting (keep this tab open)...",
+                flush=True,
+            )
+            shown = minutes
+        time.sleep(12 if left < 10 else 60)
+
+
+def step_create(dry: bool, wait: bool = False) -> None:
+    import time
+
     c = client()
     owner = wallet("default").hotkey.ss58_address
     if NETUID_FILE.exists():
         n = netuid()
         print(f"already created: NetUID {n} (owner hotkey {owner_hotkey(c, n)})")
         return
-    cost = float(c.read("subnet_registration_cost").tao)
-    bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
-    print(f"subnet creation now costs τ{cost:.4f}; coldkey balance τ{bal:.4f}")
-    if bal < cost and not dry:
-        sys.exit("not enough test TAO yet")
-    before = {int(getattr(s, "netuid", s)) for s in c.read("subnets")}
-    btcli("subnets", "create", "-H", "default", dry=dry)
+    while True:
+        c = client()
+        cost = float(c.read("subnet_registration_cost").tao)
+        bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
+        print(f"subnet creation now costs τ{cost:.4f}; coldkey balance τ{bal:.4f}")
+        if bal < cost and not dry:
+            sys.exit("not enough test TAO yet")
+        if wait and not dry:
+            wait_for_slot()
+        before = {int(getattr(s, "netuid", s)) for s in c.read("subnets")}
+        try:
+            btcli("subnets", "create", "-H", "default", dry=dry)
+            break
+        except RateLimited:
+            block, opens = next_subnet_slot(client())
+            if not wait:
+                left = max(opens - block, 0)
+                sys.exit(
+                    f"the network-wide subnet slot is taken: the next one opens at block {opens} "
+                    f"(about {left * 12 // 60} min). Run again with --wait to submit the "
+                    "moment it opens."
+                )
+            print("another team took that slot; waiting for the next one", flush=True)
+            time.sleep(12)
     if dry:
         return
     c = client()
@@ -304,6 +366,7 @@ def main() -> None:
         choices=["create", "start", "fund", "register", "stake", "serve", "status", "all", "names"],
     )
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--wait", action="store_true", help="create: wait for the next subnet slot")
     ap.add_argument("--stake-tao", type=float, default=2.0)
     a = ap.parse_args()
     if a.step in ("create", "start") and role() == "miners":
@@ -311,7 +374,7 @@ def main() -> None:
     if not PW_FILE.exists() and not a.dry_run and a.step not in ("status", "serve", "names"):
         sys.exit(f"{PW_FILE} missing: run scripts/deploy/wallets.sh first")
     steps = {
-        "create": lambda: step_create(a.dry_run),
+        "create": lambda: step_create(a.dry_run, a.wait),
         "start": lambda: step_start(a.dry_run),
         "fund": lambda: step_fund(a.dry_run),
         "register": lambda: step_register(a.dry_run),
