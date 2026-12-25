@@ -47,6 +47,7 @@ def fake_bt(chain: FakeChain) -> types.ModuleType:
 
         def get_coldkey(self, password):
             assert password == "pw"
+            return types.SimpleNamespace(sign=lambda payload: b"sig:" + payload)
 
     class Client:
         def __init__(self, network):
@@ -70,7 +71,16 @@ def fake_bt(chain: FakeChain) -> types.ModuleType:
         async def read(self, name, **kw):
             return types.SimpleNamespace(tao=5.0)
 
-        async def execute(self, intent, w, **kw):
+        async def plan(self, intent, w):
+            chain.signed_at = chain.block_no
+            return types.SimpleNamespace(call="register_network", signer_address="5Cold")
+
+        async def prepare_call(self, call, *, address, tip, period):
+            chain.tip = tip
+            return types.SimpleNamespace(payload=b"payload")
+
+        async def submit_signature(self, unsigned, sig, **kw):
+            assert sig == b"sig:payload"
             chain.submits.append(chain.block_no)
             if len(chain.submits) <= chain.win_after:
                 err = types.SimpleNamespace(code="rate_limited")
@@ -81,6 +91,7 @@ def fake_bt(chain: FakeChain) -> types.ModuleType:
     bt.Wallet = Wallet
     bt.Subtensor = Client
     bt.RegisterSubnet = lambda: "register"
+    bt.Policy = lambda **kw: kw
     return bt
 
 
@@ -105,11 +116,12 @@ def test_race_submits_one_block_early_and_retries(tmp_path, monkeypatch):
         chain.advance(seconds)
 
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
-    netuid = asyncio.run(mod.race_create(OWNER, cost=1.0))
+    netuid = asyncio.run(mod.race_create(OWNER, cost=1.0, tip=0.25))
     assert netuid == 7
+    assert chain.tip == 250_000_000  # τ0.25 in rao
+    assert chain.signed_at < chain.opens - 2  # signed ahead of time
     assert chain.submits, "never submitted"
-    assert chain.submits[0] >= chain.opens - 1  # not earlier than one block before the slot
-    assert chain.submits[0] <= chain.opens - 1  # and not late: the first block of the slot wins
+    assert chain.opens - 2 <= chain.submits[0] < chain.opens  # sent before the slot block
     assert len(chain.submits) == 3  # two refusals, then accepted
 
 

@@ -163,15 +163,17 @@ async def _aw(x):
     return await x if inspect.isawaitable(x) else x
 
 
-async def race_create(owner: str, cost: float) -> int:
-    """Wait for the next network-wide subnet slot and submit one block before it opens.
+async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
+    """Wait for the next network-wide subnet slot and land in its first block.
 
-    Every recent testnet subnet landed in the first block of its slot, so a submit that
-    starts after the slot opens loses. This keeps one connection open with the coldkey
-    unlocked (from the password file) and submits through the SDK when the chain is one
-    block before the slot, retrying every second until our subnet exists or another team
-    takes the slot (then it waits for the next one). Refused attempts are rejected before
-    inclusion and cost nothing. Returns the new NetUID.
+    Every recent testnet subnet was registered in the very first block of its slot, some
+    with a tip of up to τ0.1 for priority. So about four blocks before the slot this builds
+    and signs a register_network transaction with a tip (once signed, sending it takes about
+    0.15 s), and from two blocks before the slot sends those same bytes every half second
+    until the chain accepts it. Refused sends are rejected before inclusion and cost nothing;
+    the tip is only paid if the transaction is included. It then checks SubnetOwnerHotkey for
+    our subnet, and if another team got the slot it starts over for the next one.
+    Returns the new NetUID.
     """
     import asyncio
 
@@ -179,23 +181,31 @@ async def race_create(owner: str, cost: float) -> int:
 
     os.environ.setdefault("BT_WALLET_PASSWORD_FILE", str(PW_FILE))
     w = bt.Wallet(WALLET, "default")
-    w.get_coldkey(password=PW_FILE.read_text().strip())  # fail now, not at the slot
+    coldkey = w.get_coldkey(password=PW_FILE.read_text().strip())  # fail now, not at the slot
     sm = bt.storage.SubtensorModule
-    shown = None
+    tip_rao = round(tip * 1e9)
+    shown, signed, refusals, check_owner = None, None, set(), True
     while True:
         try:
             async with bt.Subtensor(NETWORK) as c:
+                limit = int(await c.query(sm.NetworkRateLimit))
                 while True:
-                    m = await _aw(c.query_map(sm.SubnetOwnerHotkey))
-                    items = m.items() if hasattr(m, "items") else m
-                    mine = sorted(int(n) for n, hk in items if str(hk) == owner)
-                    if mine:
-                        return mine[0]
+                    if check_owner:  # slow (every subnet's owner): never in the last blocks
+                        m = await _aw(c.query_map(sm.SubnetOwnerHotkey))
+                        items = m.items() if hasattr(m, "items") else m
+                        mine = sorted(int(n) for n, hk in items if str(hk) == owner)
+                        if mine:
+                            return mine[0]
                     last = int(await c.query(sm.LastRateLimitedBlock, ["NetworkLastRegistered"]))
-                    opens = last + int(await c.query(sm.NetworkRateLimit))
+                    opens = last + limit
                     block = int(await _aw(c.block()))
                     left = opens - block
-                    if left > 1:
+                    if signed is not None and signed[0] != opens:
+                        signed = None  # the slot moved on: sign afresh for the new one
+                        check_owner = True  # maybe it was us
+                        continue
+                    check_owner = left > 4
+                    if left > 4:
                         minutes = left * 12 // 60
                         if minutes != shown:
                             print(
@@ -204,38 +214,60 @@ async def race_create(owner: str, cost: float) -> int:
                                 flush=True,
                             )
                             shown = minutes
-                        # wake two blocks early, then poll every second
-                        await asyncio.sleep(1 if left <= 3 else min(60, (left - 3) * 12))
+                        await asyncio.sleep(min(60, (left - 4) * 12))
                         continue
-                    bal = float(
-                        (await c.read("balance", coldkey_ss58=w.coldkeypub.ss58_address)).tao
-                    )
-                    if bal < cost:
-                        sys.exit(f"not enough test TAO: τ{bal:.4f}, creation costs τ{cost:.4f}")
-                    print(f"block {block}, slot at {opens}: submitting", flush=True)
-                    r = await c.execute(
-                        bt.RegisterSubnet(),
-                        w,
+                    if signed is None:
+                        bal = float(
+                            (await c.read("balance", coldkey_ss58=w.coldkeypub.ss58_address)).tao
+                        )
+                        if bal < cost + tip:
+                            sys.exit(
+                                f"not enough test TAO: τ{bal:.4f}; creation costs τ{cost:.4f} "
+                                f"plus a τ{tip} tip"
+                            )
+                        plan = await c.plan(bt.RegisterSubnet(), w)
+                        unsigned = await c.prepare_call(
+                            plan.call, address=plan.signer_address, tip=tip_rao, period=64
+                        )
+                        signed = (opens, unsigned, coldkey.sign(unsigned.payload))
+                        print(f"signed and ready (tip τ{tip}); slot at block {opens}", flush=True)
+                    if left > 2:
+                        await asyncio.sleep(0.5)
+                        continue
+                    r = await c.submit_signature(
+                        signed[1],
+                        signed[2],
+                        policy=bt.Policy(allow_raw_calls=True),
                         wait_for_inclusion=False,
                         wait_for_finalization=False,
                     )
-                    code = str(getattr(getattr(r, "error", None), "code", "") or "")
+                    code = str(getattr(getattr(r, "error", None), "code", "") or "").lower()
                     if r.success:
                         print(
-                            "accepted by the chain; checking whether we got the slot...", flush=True
+                            f"block {block}: accepted; checking whether we got the slot...",
+                            flush=True,
                         )
+                        signed, check_owner = None, True
                         await asyncio.sleep(15)
-                    elif "rate_limited" in code.lower():
-                        await asyncio.sleep(1)  # still early, or another team got it: re-check
-                    elif "insufficient_balance" in code.lower():
-                        sys.exit(f"refused: {r.message}")
-                    else:
-                        print(f"refused ({code}): {r.message}; retrying", flush=True)
-                        await asyncio.sleep(3)
+                        continue
+                    if code not in refusals:  # report each kind of refusal once
+                        refusals.add(code)
+                        print(
+                            f"block {block} (slot {opens}): refused ({code}): {r.message}",
+                            flush=True,
+                        )
+                    if "insufficient_balance" in code:
+                        sys.exit("refused: not enough test TAO for the cost plus the tip")
+                    if "stale" in code or "outdated" in code or "nonce" in code:
+                        signed = None  # our nonce or runtime changed: sign again
+                    await asyncio.sleep(0.5)
         except SystemExit:
             raise
         except Exception as e:  # dropped connection: reconnect and carry on
-            print(f"connection problem ({type(e).__name__}); reconnecting", flush=True)
+            print(
+                f"connection problem ({type(e).__name__}: {str(e)[:120]}); reconnecting", flush=True
+            )
+            signed = None
             await asyncio.sleep(5)
 
 
@@ -254,7 +286,7 @@ def record_netuid(n: int) -> None:
     print(f"\nNetUID {n} (saved to {NETUID_FILE}). Record it in docs/PROGRESS.md.")
 
 
-def step_create(dry: bool, wait: bool = False) -> None:
+def step_create(dry: bool, wait: bool = False, tip: float = 0.25) -> None:
     c = client()
     owner = wallet("default").hotkey.ss58_address
     if NETUID_FILE.exists():
@@ -273,9 +305,9 @@ def step_create(dry: bool, wait: bool = False) -> None:
         cost = float(c.read("subnet_registration_cost").tao)
         bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
         print(f"subnet creation now costs τ{cost:.4f}; coldkey balance τ{bal:.4f}")
-        if bal < cost:
-            sys.exit("not enough test TAO yet")
-        record_netuid(asyncio.run(race_create(owner, cost)))
+        if bal < cost + tip:
+            sys.exit(f"not enough test TAO yet: creation τ{cost:.4f} plus a τ{tip} tip")
+        record_netuid(asyncio.run(race_create(owner, cost, tip)))
         return
     cost = float(c.read("subnet_registration_cost").tao)
     bal = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
@@ -439,6 +471,12 @@ def main() -> None:
     )
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--wait", action="store_true", help="create: wait for the next subnet slot")
+    ap.add_argument(
+        "--tip",
+        type=float,
+        default=0.25,
+        help="create --wait: priority tip in TAO (paid only if included)",
+    )
     ap.add_argument("--stake-tao", type=float, default=2.0)
     a = ap.parse_args()
     if a.step in ("create", "start") and role() == "miners":
@@ -446,7 +484,7 @@ def main() -> None:
     if not PW_FILE.exists() and not a.dry_run and a.step not in ("status", "serve", "names"):
         sys.exit(f"{PW_FILE} missing: run scripts/deploy/wallets.sh first")
     steps = {
-        "create": lambda: step_create(a.dry_run, a.wait),
+        "create": lambda: step_create(a.dry_run, a.wait, a.tip),
         "start": lambda: step_start(a.dry_run),
         "fund": lambda: step_fund(a.dry_run),
         "register": lambda: step_register(a.dry_run),
