@@ -7,6 +7,10 @@ that's how you're scored. The mechanism is explained in [MECHANISM.md](MECHANISM
 
 **Testnet only.** Use a fresh testnet wallet. Never reuse a mainnet key.
 
+**Nobody from Litmus will message you first**, on Telegram, Discord or anywhere else, and nobody
+will ever ask for your mnemonic, seed phrase, wallet password or a payment. Anyone who does is
+an impersonator.
+
 ## What earns, what doesn't
 - You're scored on **log-loss skill against your own baseline**. Reporting the base rate,
   0.5, random numbers or copies of other miners earns nothing.

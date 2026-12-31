@@ -208,6 +208,9 @@ Qwen2.5-0.5B-Instruct, checked 2026-12-01), so that needs a claimed model provid
 7–9B and up) and GPU-hosted decoys, paid for by the subnet's emissions.
 
 ## Limitations
+- What is tested today: one user message per request, up to 32 output tokens, at a fixed minimum
+  temperature, with no tools, no streaming and no earlier conversation turns. A "consistent"
+  verdict says nothing about tool calls, long conversations or long answers.
 - Mixing a cheap model into only 10% of requests is near-undetectable at a CPU-sized budget.
 - Decoys run on CPU next to the gateway. Real GPU-served providers differ in content and speed,
   so on mainnet decoys should sit behind varied, realistic front ends.
