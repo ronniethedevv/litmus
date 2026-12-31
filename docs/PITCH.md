@@ -31,6 +31,12 @@ on part of the traffic saves the seller money and is invisible from outside.
 - Software-only auditing of uncooperative providers is hard, and the strongest defenses need
   the provider's cooperation (Cai et al., arXiv 2504.04715). Litmus targets the providers that
   won't cooperate.
+- Even honest sellers can't prove what they serve. The founder of a pay-per-call AI gateway told
+  users: "It is very hard for us to PROVE that the model you are getting is the model we say
+  you are getting. It would be nice if eventually we could prove these things so that users don't
+  become suspicious that we are giving them lower quality models." Asking the model doesn't help:
+  'it's easy for some fraudulent company to just put "You are gpt4o" for models that are inferior'
+  (2025-06-25 and 2025-06-26; public community chat of a pay-per-call AI gateway, company unnamed; quotes and dates in docs/research/2026-12-04_demand.md).
 
 ## The market
 - **Spend on model APIs is large and growing fast.** Enterprise model API spending "jump[ed] from
@@ -52,6 +58,8 @@ Whether the cause is a cheaper swap, undisclosed quantization or a misconfigured
 gets a calibrated probability, refreshed every epoch, that the API is not serving the model it
 advertises. Delivered as a free public leaderboard, an audit API
 (`GET /trust/{endpoint}`) and continuous monitoring.
+
+Asking a model what it is proves nothing. Litmus measures what it does.
 
 ## How it works
 Independent miners audit APIs. To pay them fairly, the validator runs decoy APIs where it
@@ -97,6 +105,11 @@ its own gateway and its routing to upstream APIs, but trusts the upstream model.
 **third-party** endpoints from
 the outside.
 
+**Versus secure hardware (TEEs).** Some gateways now run models inside secure enclaves so users
+can check that nobody reads their prompts. That makes privacy checkable. It doesn't settle which
+model answered when the model is closed or a router sits in the path, and one such gateway's
+founder still called proving the model "very hard" (source above). Privacy can now be checked. Which model you got still can't.
+
 ## Who pays
 | Customer | Why they pay | Evidence |
 |---|---|---|
@@ -104,7 +117,8 @@ the outside.
 | **Agent and coding-tool builders** | tool calls and accuracy break on some providers of the same model | production analysis above: "Most other hosts underperformed first-party by 5-7 points on tool-calling tasks" |
 | AI research labs | results through third-party APIs must be reproducible | — |
 | Enterprises buying through resellers | proof they get the model in the contract | — |
-| Honest providers | a public badge proves they serve the real model | — |
+| Honest providers | a public badge proves they serve the real model | a gateway founder wished they could "PROVE" which model users get (The problem, above) |
+| Gateways checking their suppliers | they resell other companies' models and can't see what each supplier really serves | a gateway founder, on slow replies from the gateway's main host: "I'm not sure if [the host] is conclusively doing anything wrong or if it is just random noise" (2026-09-11; same source) |
 | Routers and aggregators | a partner and data source more than a buyer: they are building their own quality routing | — |
 
 **First offer: launch-week vendor monitoring for model makers.** Problems cluster right after a
@@ -176,7 +190,8 @@ public leaderboard with real endpoints → design-partner pilots
 ## Risks, stated plainly
 - **Willingness to pay is not yet proven.** The pain is documented, but people use free
   workarounds today (pinning a provider, router filters, public benchmarks, first-party APIs).
-  Next step: direct conversations with model makers and agent builders.
+  Public chats show gateways want this proof, but none has said it would pay. Next step, after
+  the hackathon: direct conversations with model makers, agent builders and gateways.
 - **Counter-evidence:** OpenRouter's COO said in 2025 that they "don't have good evidence that
   providers are doing weird stuff that materially affects model accuracy", with the exception of
   newly released models. Litmus is framed as an equivalence check, useful for bugs and
