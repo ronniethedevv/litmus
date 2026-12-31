@@ -23,6 +23,15 @@ in the demand research file with the date.
 > how do you know you're getting the real model? Would a public, continuously updated check of
 > each provider (with confidence intervals and dates) change which providers you use or cite?
 
+## 4. AI API gateway or router team (design partner)
+> Hi, I use your gateway and follow the community. A question I keep seeing in agent communities is
+> whether a model reached through a gateway behaves the same as the provider's own API. I'm building
+> an independent check for exactly that: the same prompts, many runs, compared statistically with
+> the reference, with hidden auditors so nobody can tune for the test. Would you be open to a free
+> private audit of one popular model on your route versus the first-party API? You'd see the results
+> first and decide whether anything is published. If the result is good, it's independent evidence
+> you can point to.
+
 ## What counts as evidence
 - A clear yes with a price range or budget owner: strong.
 - "Yes, if it covered tool calls / long context": strong, and tells us what to build next.
