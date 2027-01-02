@@ -451,6 +451,10 @@ def step_stake(dry: bool, amount: float) -> None:
         "validator",
         "--amount-tao",
         str(amount),
+        # a new subnet's pool is tiny (NetUID 843 held about τ10), so τ2 moves the price far
+        # past btcli's default 5% limit (SlippageTooHigh, 2027-01-02). Test TAO only: accept
+        # fewer alpha rather than fail; the stake still gives the validator its permit.
+        "--no-slippage-protection",
         dry=dry,
     )
 
