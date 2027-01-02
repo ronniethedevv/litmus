@@ -19,7 +19,11 @@ history. For a setup from scratch on a single server, see `scripts/deploy/README
   tokens, and the chain gave it its validator permit at the next round.
 - **The wallets** (`litmus-owner`, `litmus-miners`) and the password file are in your GitHub
   Codespace. Grok's computer deleted its copy.
-- **Owner wallet balance:** about τ9.76, enough for every fee left in this guide.
+- **No wallet needs more test TAO.** The owner wallet (about τ9.76) pays the only recurring
+  cost: the validator's on-chain commitment each round, about τ0.0144 each, so about τ0.9 for
+  the 72-hour run and about τ3.7 if the server stays on until 16 January. Publishing the
+  addresses and setting weights cost nothing, and the miners make no paid transactions, so the
+  miners' wallet (about τ0.02) is fine as it is.
 
 ## What's left, at a glance
 | Part | What | Your time |
