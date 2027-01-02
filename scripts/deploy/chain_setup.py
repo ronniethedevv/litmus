@@ -47,7 +47,6 @@ NETWORK = "test"
 HOME = Path.home() / ".litmus"
 WALLET = os.environ.get("LITMUS_WALLET", "litmus-owner")
 MINER_WALLET = os.environ.get("LITMUS_MINER_WALLET", "litmus-miners")
-FUND_TAO = 0.1  # 5 registrations at the current τ0.0005 burn, with a wide margin
 PW_FILE = HOME / "coldkey.pw"
 NETUID_FILE = HOME / "netuid"
 BATCH = 80  # transactions signed ahead per batch: 40 s of sends at two per second
@@ -377,8 +376,17 @@ def registered(c, n: int) -> dict[str, int]:
     return {str(x.hotkey): int(x.uid) for x in c.read("neurons", netuid=n)}
 
 
-def step_fund(dry: bool, amount: float = FUND_TAO) -> None:
-    """Top up the miners' coldkey from the owner's when it can't pay 5 registrations."""
+BURN_STEP = 1.25  # the burn rose about 1.2x per registration on NetUID 843 (2027-01-02)
+FEE_MARGIN = 0.01  # τ, transaction fees on top of the burns
+
+
+def registration_budget(burn: float, count: int) -> float:
+    """TAO to register `count` more hotkeys now: the burn rises after each registration."""
+    return sum(burn * BURN_STEP**i for i in range(count)) + FEE_MARGIN if count else 0.0
+
+
+def step_fund(dry: bool, count: int = 5) -> None:
+    """Top up the miners' coldkey from the owner's so it can pay `count` more registrations."""
     if role() == "miners":
         print("fund: skipped (miner machine; this coldkey is funded by its owner)")
         return
@@ -386,25 +394,46 @@ def step_fund(dry: bool, amount: float = FUND_TAO) -> None:
     dest = wallet("miner1").coldkeypub.ss58_address
     have = float(c.read("balance", coldkey_ss58=dest).tao)
     burn = float(c.read("burn", netuid=netuid()).tao) if NETUID_FILE.exists() else 0.0005
-    need = 5 * burn * 2  # two attempts' worth: the burn rises after each registration
-    print(f"miners' coldkey {dest}: τ{have:.4f} (registration burn now τ{burn:.4f})")
+    need = registration_budget(burn, count)
+    print(
+        f"miners' coldkey {dest}: τ{have:.4f}; registration burn now τ{burn:.4f}; "
+        f"{count} to register needs about τ{need:.4f}"
+    )
     if have >= need:
         print("fund: enough already")
         return
-    btcli("wallet", "transfer", "--dest", dest, "--amount-tao", str(max(amount, need)), dry=dry)
+    owner_has = float(c.read("balance", coldkey_ss58=wallet("default").coldkeypub.ss58_address).tao)
+    send = round(need - have, 4)
+    if owner_has < send + FEE_MARGIN:
+        print(
+            f"fund: the owner's coldkey has only τ{owner_has:.4f}, not enough to send τ{send}; "
+            "not transferring"
+        )
+        return
+    btcli("wallet", "transfer", "--dest", dest, "--amount-tao", str(send), dry=dry)
 
 
 def step_register(dry: bool) -> None:
     n, c = netuid(), client()
     reg = registered(c, n)
     todo = [hk for hk in my_neurons() if wallet(hk).hotkey.ss58_address not in reg]
-    if any(hk in MINERS for hk in todo):
-        step_fund(dry)
+    miners_todo = [hk for hk in todo if hk in MINERS]
+    if miners_todo:
+        step_fund(dry, len(miners_todo))
     for hk in my_neurons():
         ss = wallet(hk).hotkey.ss58_address
         if ss in reg:
             print(f"{hk}: already uid {reg[ss]}")
             continue
+        burn = float(c.read("burn", netuid=n).tao)
+        payer = wallet(hk).coldkeypub.ss58_address
+        bal = float(c.read("balance", coldkey_ss58=payer).tao)
+        if bal < burn + FEE_MARGIN and not dry:
+            sys.exit(
+                f"{hk}: registration now costs τ{burn:.4f} but its coldkey has τ{bal:.4f}. "
+                "The cost falls a little every block, so run register again later "
+                "(or add test TAO to that coldkey)"
+            )
         btcli("subnets", "register", "--netuid", str(n), "-H", hk, dry=dry, w=wallet_name(hk))
 
 
