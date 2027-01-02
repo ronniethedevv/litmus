@@ -50,6 +50,7 @@ MINER_WALLET = os.environ.get("LITMUS_MINER_WALLET", "litmus-miners")
 FUND_TAO = 0.1  # 5 registrations at the current τ0.0005 burn, with a wide margin
 PW_FILE = HOME / "coldkey.pw"
 NETUID_FILE = HOME / "netuid"
+BATCH = 80  # transactions signed ahead per batch: 40 s of sends at two per second
 VALIDATOR_PORT = 8100
 MINERS = {f"miner{i}": 8090 + i for i in range(1, 6)}  # miner1 -> 8091 ... miner5 -> 8095
 NEURONS = ["validator", *MINERS]
@@ -167,13 +168,18 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
     """Wait for the next network-wide subnet slot and land in its first block.
 
     Every recent testnet subnet was registered in the very first block of its slot, some
-    with a tip of up to τ0.1 for priority. So about four blocks before the slot this builds
-    and signs a register_network transaction with a tip (once signed, sending it takes about
-    0.15 s), and from two blocks before the slot sends those same bytes every half second
-    until the chain accepts it. Refused sends are rejected before inclusion and cost nothing;
-    the tip is only paid if the transaction is included. It then checks SubnetOwnerHotkey for
-    our subnet, and if another team got the slot it starts over for the next one.
-    Returns the new NetUID.
+    with a tip of up to τ0.1 for priority. So about eight blocks before the slot this builds
+    and signs a batch of register_network transactions in advance, and from two blocks
+    before the slot sends one every half second until the chain accepts one.
+
+    Each transaction in the batch carries a slightly different tip (τ0.25 plus 0, 1, 2 ...
+    rao), so each has its own hash. This matters: when the chain refuses a transaction
+    (for example "too early"), its transaction pool bans that exact transaction for a while,
+    and resending the same bytes is then refused as "temporarily banned" even after the slot
+    opens (seen on 2027-01-02, slot 8794838). Refused sends are rejected before inclusion and
+    cost nothing; the tip is only paid if the transaction is included. It then checks
+    SubnetOwnerHotkey for our subnet, and if another team got the slot it starts over for the
+    next one. Returns the new NetUID.
     """
     import asyncio
 
@@ -184,7 +190,10 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
     coldkey = w.get_coldkey(password=PW_FILE.read_text().strip())  # fail now, not at the slot
     sm = bt.storage.SubtensorModule
     tip_rao = round(tip * 1e9)
-    shown, signed, refusals, check_owner = None, None, set(), True
+    shown, refusals, check_owner = None, set(), True
+    batch: list = []  # pre-signed (unsigned, signature) pairs, each sent at most once
+    batch_slot = None  # the slot the batch was signed for
+    variant, sends = 0, 0  # tip offset in rao (unique per transaction); sends this run
     while True:
         try:
             async with bt.Subtensor(NETWORK) as c:
@@ -200,12 +209,12 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
                     opens = last + limit
                     block = int(await _aw(c.block()))
                     left = opens - block
-                    if signed is not None and signed[0] != opens:
-                        signed = None  # the slot moved on: sign afresh for the new one
+                    if batch_slot is not None and batch_slot != opens:
+                        batch, batch_slot = [], None  # the slot moved on: sign afresh
                         check_owner = True  # maybe it was us
                         continue
-                    check_owner = left > 4
-                    if left > 4:
+                    check_owner = left > 8
+                    if left > 8:
                         minutes = left * 12 // 60
                         if minutes != shown:
                             print(
@@ -214,9 +223,9 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
                                 flush=True,
                             )
                             shown = minutes
-                        await asyncio.sleep(min(60, (left - 4) * 12))
+                        await asyncio.sleep(min(60, (left - 8) * 12))
                         continue
-                    if signed is None:
+                    if not batch:
                         bal = float(
                             (await c.read("balance", coldkey_ss58=w.coldkeypub.ss58_address)).tao
                         )
@@ -226,17 +235,32 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
                                 f"plus a τ{tip} tip"
                             )
                         plan = await c.plan(bt.RegisterSubnet(), w)
-                        unsigned = await c.prepare_call(
-                            plan.call, address=plan.signer_address, tip=tip_rao, period=64
-                        )
-                        signed = (opens, unsigned, coldkey.sign(unsigned.payload))
-                        print(f"signed and ready (tip τ{tip}); slot at block {opens}", flush=True)
+                        # a full batch ahead of the slot; if it runs out, one at a time
+                        # (about 0.3 s each on testnet, so no gap in the sends)
+                        for _ in range(BATCH if batch_slot != opens else 1):
+                            unsigned = await c.prepare_call(
+                                plan.call,
+                                address=plan.signer_address,
+                                tip=tip_rao + variant,
+                                period=64,
+                            )
+                            batch.append((unsigned, coldkey.sign(unsigned.payload)))
+                            variant += 1
+                        if batch_slot != opens:
+                            print(
+                                f"signed {len(batch)} unique transactions (tip τ{tip}); "
+                                f"slot at block {opens}",
+                                flush=True,
+                            )
+                        batch_slot = opens
                     if left > 2:
                         await asyncio.sleep(0.5)
                         continue
+                    unsigned, sig = batch.pop(0)
+                    sends += 1
                     r = await c.submit_signature(
-                        signed[1],
-                        signed[2],
+                        unsigned,
+                        sig,
                         policy=bt.Policy(allow_raw_calls=True),
                         wait_for_inclusion=False,
                         wait_for_finalization=False,
@@ -247,7 +271,7 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
                             f"block {block}: accepted; checking whether we got the slot...",
                             flush=True,
                         )
-                        signed, check_owner = None, True
+                        batch, batch_slot, check_owner = [], None, True
                         await asyncio.sleep(15)
                         continue
                     if code not in refusals:  # report each kind of refusal once
@@ -258,8 +282,14 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
                         )
                     if "insufficient_balance" in code:
                         sys.exit("refused: not enough test TAO for the cost plus the tip")
+                    if sends % 60 == 0:  # a heartbeat, so a quiet log never looks stuck
+                        print(
+                            f"block {block} (slot {opens}): still trying, {sends} sends so far, "
+                            f"last refusal: {code}",
+                            flush=True,
+                        )
                     if "stale" in code or "outdated" in code or "nonce" in code:
-                        signed = None  # our nonce or runtime changed: sign again
+                        batch, batch_slot = [], None  # nonce or runtime changed: sign again
                     await asyncio.sleep(0.5)
         except SystemExit:
             raise
@@ -267,7 +297,7 @@ async def race_create(owner: str, cost: float, tip: float = 0.25) -> int:
             print(
                 f"connection problem ({type(e).__name__}: {str(e)[:120]}); reconnecting", flush=True
             )
-            signed = None
+            batch, batch_slot = [], None
             await asyncio.sleep(5)
 
 

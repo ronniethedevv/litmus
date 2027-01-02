@@ -1,4 +1,5 @@
-"""chain_setup.race_create: submit one block before the subnet slot, retry, detect the win.
+"""chain_setup.race_create: submit just before the subnet slot, retry with fresh transactions,
+detect the win.
 
 Uses a fake ``bittensor`` module, so it needs no chain and no network.
 """
@@ -22,6 +23,9 @@ class FakeChain:
         self.submits: list[int] = []  # blocks at which we submitted
         self.win_after = win_after  # refusals (rate_limited) before the chain accepts
         self.owned = False
+        self.payloads: list[bytes] = []  # every payload submitted, in order
+        self.refused: set[bytes] = set()  # payloads the pool refused, and so now bans
+        self.tips: list[int] = []
 
     def advance(self, seconds: float) -> None:
         self.block_no += max(1, int(seconds // 12)) if seconds >= 12 else 0
@@ -76,13 +80,20 @@ def fake_bt(chain: FakeChain) -> types.ModuleType:
             return types.SimpleNamespace(call="register_network", signer_address="5Cold")
 
         async def prepare_call(self, call, *, address, tip, period):
-            chain.tip = tip
-            return types.SimpleNamespace(payload=b"payload")
+            chain.tips.append(tip)
+            return types.SimpleNamespace(payload=b"payload:%d" % tip)
 
         async def submit_signature(self, unsigned, sig, **kw):
-            assert sig == b"sig:payload"
+            assert sig == b"sig:" + unsigned.payload
             chain.submits.append(chain.block_no)
+            chain.payloads.append(unsigned.payload)
+            if unsigned.payload in chain.refused:  # like a real pool: refused bytes are banned
+                err = types.SimpleNamespace(code="unknown")
+                return types.SimpleNamespace(
+                    success=False, error=err, message="Transaction is temporarily banned"
+                )
             if len(chain.submits) <= chain.win_after:
+                chain.refused.add(unsigned.payload)
                 err = types.SimpleNamespace(code="rate_limited")
                 return types.SimpleNamespace(success=False, error=err, message="rate limited")
             chain.owned = True
@@ -118,11 +129,29 @@ def test_race_submits_one_block_early_and_retries(tmp_path, monkeypatch):
     monkeypatch.setattr(asyncio, "sleep", fake_sleep)
     netuid = asyncio.run(mod.race_create(OWNER, cost=1.0, tip=0.25))
     assert netuid == 7
-    assert chain.tip == 250_000_000  # τ0.25 in rao
+    assert min(chain.tips) == 250_000_000  # τ0.25 in rao
+    assert len(set(chain.tips)) == len(chain.tips)  # every transaction unique
     assert chain.signed_at < chain.opens - 2  # signed ahead of time
     assert chain.submits, "never submitted"
     assert chain.opens - 2 <= chain.submits[0] < chain.opens  # sent before the slot block
     assert len(chain.submits) == 3  # two refusals, then accepted
+    assert len(set(chain.payloads)) == len(chain.payloads)  # never resent refused bytes
+
+
+def test_race_never_resends_refused_bytes_through_a_long_refusal(tmp_path, monkeypatch):
+    """Regression for slot 8794838: after the first refusal the pool bans those exact bytes,
+    so every later send must be a different transaction, including after a batch runs out."""
+    chain = FakeChain(opens=1000, start=900, win_after=150)  # more refusals than one batch
+    monkeypatch.setitem(sys.modules, "bittensor", fake_bt(chain))
+    mod = load_chain_setup(tmp_path, monkeypatch)
+
+    async def fake_sleep(seconds):
+        chain.advance(seconds)
+
+    monkeypatch.setattr(asyncio, "sleep", fake_sleep)
+    assert asyncio.run(mod.race_create(OWNER, cost=1.0, tip=0.25)) == 7
+    assert len(chain.submits) == 151
+    assert len(set(chain.payloads)) == 151
 
 
 def test_race_returns_existing_subnet_without_submitting(tmp_path, monkeypatch):
