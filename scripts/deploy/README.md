@@ -43,10 +43,12 @@ What happens:
    their miner emission. Hotkey mnemonics matter less on testnet; keep them if you can.
 4. It prints your addresses and a message to ask for test TAO.
 
-Steps 3 to 6 of this file (wallet, TAO, subnet creation, registration, stake) don't need the
-VPS: `docs/SETUP_GUIDE.md` runs them in a free GitHub Codespace first, then copies the wallet to
-the VPS with `scp` and runs only `serve` there. `chain_setup.py register` moves τ0.1 from
-`litmus-owner` to `litmus-miners` first (step `fund`) so the miners' coldkey can pay their burns.
+The wallet, test TAO, subnet creation, registration and stake (steps 3, 4, 7 and 8) don't need
+the VPS. For NetUID 843 we ran them in a free GitHub Codespace, then copied the wallets to the
+VPS with `scp` and ran only `serve` there (`docs/SETUP_GUIDE.md` covers that part).
+`chain_setup.py register` first tops up `litmus-miners` from `litmus-owner` with what the
+remaining registrations need (step `fund`). On a new subnet the burn rises after each
+registration: on NetUID 843 it went from τ0.80 to about τ2.48 over six (2027-01-02).
 
 Re-running is safe: existing keys are never overwritten.
 
@@ -89,9 +91,12 @@ Preview first (nothing is sent), then do it for real:
 source .venv/bin/activate && python scripts/deploy/chain_setup.py create --dry-run
 ```
 ```bash
-python scripts/deploy/chain_setup.py create
+python scripts/deploy/chain_setup.py create --wait
 ```
-It prints the **NetUID**: send it to me. Then activate the subnet. If the chain says it's too
+Testnet allows one new subnet per 720 blocks (about 2.4 hours) across the whole network.
+`--wait` counts down to the next slot, sends a freshly signed transaction from two blocks
+before it (τ0.25 priority tip, paid only if included) and tries again at the next slot if
+another team gets in first. It prints the **NetUID**: send it to me. Then activate the subnet. If the chain says it's too
 early, it tells you how long to wait; run it again then:
 ```bash
 python scripts/deploy/chain_setup.py start

@@ -107,12 +107,13 @@ cat <<MSG
 
 == Funding (testnet TAO has no value; there is no faucet: ask in the Bittensor Discord)
 Thread the docs point to: https://discord.com/channels/799672011265015819/1107738550373454028/threads/1331693251589312553
-Subnet creation costs τ$COST right now (it changes). Hotkey registration is small (about
-τ0.0005 each on netuid 1 when last checked), and the validator needs some stake for a permit.
-Ask for 10 test TAO to the COLDKEY address. Suggested message:
+Subnet creation costs τ$COST right now (it changes). On a brand-new subnet, registering
+hotkeys is not cheap: the burn rises after each registration (τ0.80 rising to about τ2.48 over
+six on NetUID 843, 2027-01-02), and the validator needs τ2 of stake for a permit.
+Ask for 20 test TAO to the COLDKEY address. Suggested message:
 
   Hi! Building a subnet for the Bittensor hackathon and need testnet TAO for subnet creation
-  and registration. Could I get 10 test TAO to $COLD ? Thank you!
+  and registration. Could I get 20 test TAO to $COLD ? Thank you!
 
 Check the balance:  btcli wallet balance -w $W -n test
 Then: python scripts/deploy/preflight.py
